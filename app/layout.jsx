@@ -1,0 +1,1 @@
+export const metadata={title:"VMV Viral"}; export default function Layout({children}){return <html lang="es"><body style={{margin:0,background:"#111118",color:"white",fontFamily:"system-ui"}}>{children}</body></html>}
