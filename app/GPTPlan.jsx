@@ -11,7 +11,7 @@ export default function GPTPlan({token}){
  useEffect(()=>{if(!info?.active||info?.interrupted)return;const id=setInterval(()=>refresh(true),6000);return()=>clearInterval(id);},[info?.active,info?.interrupted,token]);
  async function start(){if(locked.current||busy||!info?.previewToken||!selected.length||info.stop||info.active)return;
  const chosen=info.items.filter(v=>selected.includes(v.videoId));
- if(!window.confirm("Programar "+chosen.length+" Reel(s) en "+info.profile.name+" en las fechas mostradas? Confirma que no los hayas publicado fuera de VMV Viral."))return;
+ // The labeled button is the explicit authorization for the displayed batch.
  locked.current=true;Busy(true);ErrorText("");Notice("");
  try{const r=await request("POST",{previewToken:info.previewToken,videoIds:chosen.map(v=>v.videoId),confirm:true});Notice(r.message);await refresh();}
  catch(e){Notice(e.message+" Consulta el estado antes de reintentar.");await refresh(true);}
@@ -29,7 +29,7 @@ export default function GPTPlan({token}){
  {info?.active&&<p role="status"><b>Plan en ejecución o pendiente de revisión.</b> Los resultados se guardan en la base de datos.</p>}
  {!!items.length&&<><h4>{selected.length} de {items.length} videos seleccionados</h4>
  {items.map(v=><label key={v.videoId} style={{display:"flex",gap:10,alignItems:"flex-start",padding:"12px 0",borderBottom:"1px solid #e8e4ef"}}><input type="checkbox" disabled={busy} checked={selected.includes(v.videoId)} onChange={e=>Selected(old=>e.target.checked?[...old,v.videoId]:old.filter(id=>id!==v.videoId))}/><span><b>{v.title}</b><br/><small>{v.category||"ChatGPT"} · {format(v.scheduledAt)}</small></span></label>)}
- <p className="note">{info.notice}</p><button className="primary" type="button" disabled={busy||!selected.length||info.stop||info.active} onClick={start}>{busy?"Autorizando…":"Iniciar GPT Plan ("+selected.length+")"}</button></>}
+ <p className="note">{info.notice} Al pulsar Iniciar GPT Plan autorizas la programación de los videos seleccionados en la página y fechas indicadas.</p><button className="primary" type="button" disabled={busy||!selected.length||info.stop||info.active} onClick={start}>{busy?"Autorizando…":"Iniciar GPT Plan ("+selected.length+")"}</button></>}
  {info&&!items.length&&!info.active&&<p>No hay videos de ChatGPT pendientes de programar.</p>}
  {info?.more&&<p className="note">Se muestran hasta 30 videos por lote. Los demás seguirán pendientes.</p>}
  {!!info?.excluded?.length&&<details><summary>Excluidos por posible duplicado ({info.excluded.length})</summary>{info.excluded.map(v=><p key={v.videoId}>{v.title} — {v.reason}</p>)}</details>}
