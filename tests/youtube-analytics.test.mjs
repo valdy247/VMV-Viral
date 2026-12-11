@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {analyticsSnapshot} from "../lib/youtube-analytics.mjs";
+const status=async()=>({connected:true,canUpload:true,channel:{id:"channel"},recent:[{id:"abcdefghijk",privacy:"public",views:"50"},{id:"12345678901",privacy:"private"}],recentAvailable:true});
+const grantReader=async()=>({scopes:["https://www.googleapis.com/auth/yt-analytics.readonly"],refreshToken:"fake"});
+const refresh=async()=>({access_token:"fake"});
+test("analytics uses only recent public videos and never exposes token",async()=>{const r=await analyticsSnapshot({status,grantReader,refresh,now:Date.UTC(2026,11,11,20),fetcher:async(url,opts)=>{assert.equal(url.origin,"https://youtubeanalytics.googleapis.com");assert.equal(url.searchParams.get("filters"),"video==abcdefghijk");assert.equal(url.searchParams.get("startDate"),"2026-11-14");assert.equal(opts.headers.Authorization,"Bearer fake");return {ok:true,json:async()=>({columnHeaders:[{name:"video"},{name:"views"}],rows:[["abcdefghijk",42],["12345678901",3]]})};}});assert.equal(r.analyticsAvailable,true);assert.deepEqual(r.analytics.rows,[{video:"abcdefghijk",views:42}]);assert.equal(r.access_token,undefined);});
+test("no grant does not turn missing metrics into zero",async()=>{const r=await analyticsSnapshot({status,grantReader:async()=>({scopes:[]}),fetcher:()=>{throw Error("must not call");}});assert.equal(r.analyticsAvailable,false);assert.equal(r.analytics,null);assert.equal(r.analyticsError,"analytics_permission");assert.equal(r.recent[0].views,"50");});
+test("provider failure keeps public counters",async()=>{const r=await analyticsSnapshot({status,grantReader,refresh,fetcher:async()=>({ok:false,status:403})});assert.equal(r.analyticsError,"analytics_forbidden");assert.equal(r.recentAvailable,true);});
