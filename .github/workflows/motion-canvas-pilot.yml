@@ -20,7 +20,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
-      - run: npm run motion:render
+      - run: npm run motion:build && npm run motion:render
       - uses: actions/upload-artifact@v4
         with:
           name: vmv-motion-canvas-pilot
