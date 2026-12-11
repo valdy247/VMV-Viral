@@ -3,13 +3,29 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npm test && next build",
+    "build": "npm test && npm run motion:build && node motion-lab/preview-render.mjs && next build",
     "start": "next start",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "motion:build": "cd motion-lab && vite build && node build.mjs",
+    "motion:render": "node motion-lab/render.mjs",
+    "motion:preview-render": "MOTION_BUNDLED_CHROMIUM=1 node motion-lab/render.mjs"
   },
   "dependencies": {
     "next": "^15.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@motion-canvas/core": "3.17.2",
+    "@motion-canvas/2d": "3.17.2",
+    "@motion-canvas/ui": "3.17.2",
+    "@motion-canvas/vite-plugin": "3.17.2",
+    "vite": "5.4.21",
+    "playwright": "1.56.1",
+    "@sparticuz/chromium": "141.0.0"
+  },
+  "optionalDependencies": {
+    "@ffmpeg-installer/linux-x64": "4.1.0",
+    "@ffprobe-installer/linux-x64": "5.2.0"
   }
 }

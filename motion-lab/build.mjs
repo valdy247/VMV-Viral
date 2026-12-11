@@ -1,0 +1,1 @@
+import {copyFile} from 'node:fs/promises';import {fileURLToPath} from 'node:url';const root=fileURLToPath(new URL('.',import.meta.url));import {readFile,writeFile} from 'node:fs/promises';const html=await readFile(root+'preview.html','utf8');await writeFile(root+'../public/motion-lab-assets/preview.html',html.replace('/src/preview.ts','./preview.js'));
