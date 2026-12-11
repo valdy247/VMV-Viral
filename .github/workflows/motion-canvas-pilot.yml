@@ -1,0 +1,30 @@
+name: Motion Canvas pilot
+on:
+  pull_request:
+    paths:
+      - 'motion-lab/**'
+      - 'package.json'
+      - '.github/workflows/motion-canvas-pilot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364d1c7c
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - run: npm run motion:render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vmv-motion-canvas-pilot
+          path: |
+            motion-lab/output/VMV_Motion_Canvas_Pilot.mp4
+            motion-lab/output/probe.json
+          retention-days: 7
