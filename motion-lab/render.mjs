@@ -8,7 +8,7 @@ await mkdir(root+'output',{recursive:true});
 const bundled=process.env.MOTION_BUNDLED_CHROMIUM==="1";
 const ffmpeg=bundled?root+'../node_modules/@ffmpeg-installer/linux-x64/ffmpeg':'ffmpeg';
 const ffprobe=bundled?root+'../node_modules/@ffprobe-installer/linux-x64/ffprobe':'ffprobe';
-const pageUrl='http://127.0.0.1:9000/motion-lab-assets/preview.html';
+const pageUrl='http://127.0.0.1:9000/preview.html';
 const server=spawn(process.execPath,[fileURLToPath(new URL('../node_modules/vite/bin/vite.js',import.meta.url)),'--host','127.0.0.1'],{cwd:root,stdio:'inherit'});
 let browser;
 try{
