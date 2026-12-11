@@ -1,0 +1,8 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {validateUpload,validateMediaUrl,validateSessionUrl} from "../lib/youtube-upload.mjs";
+const id="11111111-1111-4111-8111-111111111111",now=Date.parse("2026-12-11T10:00:00Z");
+const input={id,title:"Prueba",description:"Texto",visibility:"public",madeForKids:false,synthetic:false,notifySubscribers:true,confirmed:true};
+test("explicit confirmation and audience choices required",()=>{assert.equal(validateUpload(input,now).privacy,"public");assert.throws(()=>validateUpload({...input,confirmed:false},now));assert.throws(()=>validateUpload({...input,madeForKids:null},now));assert.throws(()=>validateUpload({...input,title:"<invalid>"},now));});
+test("scheduled video remains private until future publishAt",()=>{const x=validateUpload({...input,visibility:"scheduled",publishAt:"2026-12-11T12:00:00Z"},now);assert.equal(x.privacy,"private");assert.equal(x.publishAt,"2026-12-11T12:00:00.000Z");assert.throws(()=>validateUpload({...input,visibility:"scheduled",publishAt:"2026-12-10T12:00:00Z"},now));});
+test("only exact trusted MP4 and upload session origins are allowed",()=>{const u="https://smartjob-sfv5.onrender.com/viral/jobs/"+id+"/video?key="+"a".repeat(72);assert.equal(validateMediaUrl(u,id),true);assert.equal(validateMediaUrl(u.replace("onrender.com","onrender.com.evil.test"),id),false);assert.equal(validateSessionUrl("https://www.googleapis.com/upload/youtube/v3/videos?upload_id=fixture"),true);assert.equal(validateSessionUrl("https://example.test/upload/youtube/v3/videos?upload_id=fixture"),false);});
