@@ -35,15 +35,15 @@ export default makeScene2D(function* (view){
  view.add(<Txt ref={sub} y={-548} text="LA GRAVEDAD NO DESAPARECE." fontFamily="Arial" fontSize={30} fontWeight={700} fill="#93e8f6" opacity={0}/>);
  view.add(<Rect ref={badge} y={595} width={894} height={204} radius={36} fill="#0e2541" stroke="#3c7893" lineWidth={3} opacity={0}><Txt y={-40} text="CAÍDA LIBRE" fontFamily="Arial" fontSize={54} fontWeight={900} fill="#86f5d7"/><Txt y={47} text="La nave y tú caen juntos." fontFamily="Arial" fontSize={37} fill="#e3f4ff"/></Rect>);
  view.add(<Txt y={802} text="MOTION CANVAS  •  PRUEBA 01" fontFamily="Arial" fontSize={23} fontWeight={700} fill="#7498b2"/>);
- view.add(<Rect y={853} width={920} height={9} radius={5} fill="#2b4158"/><Rect x={-460} y={853} width={()=>920*progress()} height={9} radius={5} offsetX={-1} fill="#63f1d3"/>);
+ view.add(<><Rect y={853} width={920} height={9} radius={5} fill="#2b4158"/><Rect x={-460} y={853} width={()=>920*progress()} height={9} radius={5} offsetX={-1} fill="#63f1d3"/></>);
  yield* all(progress(1,10,linear), (function*(){
- yield* all(caption.opacity(1,.65),sub.opacity(1,.65),astronaut.position([-250,-300],1.25,easeOutCubic),astronaut.rotation(9,1.25),orbit.rotation(45,1.25,linear));
- yield* all(astronaut.position([270,-225],2.3,easeInOutCubic),astronaut.rotation(25,2.3),orbit.rotation(170,2.3,linear),camera.scale(1.08,2.3),arm.points([[-66,25],[-126,22],[-153,-21]],2.3),leg.points([[-31,104],[-75,150],[-112,130]],2.3));
- yield* all(caption.opacity(0,.3),sub.opacity(0,.3));
- caption.text('NO ES GRAVEDAD CERO');caption.fontSize(65);sub.text('ES UNA ÓRBITA.');
- yield* all(caption.opacity(1,.5),sub.opacity(1,.5),badge.opacity(1,.5));
- yield* all(astronaut.position([-120,240],2.2,easeInOutCubic),astronaut.rotation(-22,2.2),orbit.rotation(295,2.2,linear),camera.scale(.94,2.2),trail.opacity(.8,2.2),visor.fill('#235d76',2.2));
- yield* all(astronaut.position([-270,170],1.9,easeInOutCubic),astronaut.rotation(-5,1.9),orbit.rotation(395,1.9,linear),camera.scale(1,1.9));
+ yield* all(caption().opacity(1,.65),sub().opacity(1,.65),astronaut().position([-250,-300],1.25,easeOutCubic),astronaut().rotation(9,1.25),orbit().rotation(45,1.25,linear));
+ yield* all(astronaut().position([270,-225],2.3,easeInOutCubic),astronaut().rotation(25,2.3),orbit().rotation(170,2.3,linear),camera().scale(1.08,2.3),arm().points([[-66,25],[-126,22],[-153,-21]],2.3),leg().points([[-31,104],[-75,150],[-112,130]],2.3));
+ yield* all(caption().opacity(0,.3),sub().opacity(0,.3));
+ caption().text('NO ES GRAVEDAD CERO');caption().fontSize(65);sub().text('ES UNA ÓRBITA.');
+ yield* all(caption().opacity(1,.5),sub().opacity(1,.5),badge().opacity(1,.5));
+ yield* all(astronaut().position([-120,240],2.2,easeInOutCubic),astronaut().rotation(-22,2.2),orbit().rotation(295,2.2,linear),camera().scale(.94,2.2),trail().opacity(.8,2.2),visor().fill('#235d76',2.2));
+ yield* all(astronaut().position([-270,170],1.9,easeInOutCubic),astronaut().rotation(-5,1.9),orbit().rotation(395,1.9,linear),camera().scale(1,1.9));
  yield* waitFor(1.55);
  })());
 });
