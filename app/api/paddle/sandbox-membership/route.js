@@ -16,7 +16,11 @@ async function handle(req,portal){
   const membership=await resolveSandboxMembership({db:(path,options)=>adminDb(p,path,options),api,userId:u.data.id});
   if(!portal)return reply({membership:publicMembership(membership)});
   if(!membership.canManage)return reply({error:"No hay una membresía de prueba que administrar."},409);
-  try{return reply({url:await createSandboxPortal({api,membership,verifiedEmail:u.data.email})});}catch{return reply({error:"No pudimos verificar la identidad de facturación o abrir el portal. Contacta con soporte."},409);}
+  try{return reply({url:await createSandboxPortal({api,membership,verifiedEmail:u.data.email})});}catch(e){
+   if(e?.message==="customer_identity_mismatch")return reply({error:"El correo de la compra de Paddle no coincide con el correo verificado de VMV Viral. Por seguridad no podemos abrir este portal. Contacta con soporte."},409);
+   if(e?.message==="portal_url_invalid"||e?.message==="portal_identity_mismatch")return reply({error:"Paddle devolvió un enlace que no pudimos verificar. No se abrió el portal."},502);
+   return reply({error:"Paddle no pudo generar el acceso al portal. Revisa los permisos de facturación con soporte o reintenta."},502);
+  }
  }catch{return reply({error:"No pudimos verificar el estado de tu membresía. Reintenta."},503);}
 }
 export async function GET(req){return handle(req,false);}
