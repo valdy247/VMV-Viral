@@ -1,1 +1,3 @@
-export const metadata={title:"VMV Viral"}; export default function Layout({children}){return <html lang="es"><body style={{margin:0,background:"#111118",color:"white",fontFamily:"system-ui"}}>{children}</body></html>}
+import "./commercial.css";
+export const metadata={title:"VMV Viral — Estudio de contenido",description:"Un estudio audiovisual dirigido desde ChatGPT. Crea historias originales y administra tus videos en un solo lugar."};
+export default function Layout({children}){return <html lang="es"><body>{children}</body></html>}
