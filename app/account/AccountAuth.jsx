@@ -20,7 +20,7 @@ function Dashboard({user,verified,busy,onLogout}){
   try{const r=await fetch(draftEndpoint,{cache:"no-store"});const d=await r.json();if(!r.ok||!Array.isArray(d.drafts))throw Error(d.error||"No se pudo cargar la biblioteca.");D(d.drafts);return true;}
   catch(e){D(null);N(e.message);F(true);return false;}
  }
- useEffect(()=>{readDrafts();readStudio();},[]);
+ useEffect(()=>{if(new URLSearchParams(window.location.search).get("tab")==="account")T("account");readDrafts();readStudio();},[]);
  function navigate(t){T(t);N("");F(false);readStudio();if(t==="videos"||t==="home")readDrafts();}
  async function change(payload){
   W(true);N("");F(false);
