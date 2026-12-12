@@ -1,6 +1,7 @@
 import {NextResponse} from "next/server";
 import {config,authRequest,verifiedUser,trustedOrigin,COOKIE,RECOVERY,SITE} from "../../../../lib/commercial-auth.mjs";
 import {products,paddleConfig,paddleApi,adminDb,readRaw,txnId,checkoutPage} from "../../../../lib/paddle-sandbox.mjs";
+import {resolveSandboxMembership} from "../../../../lib/paddle-sandbox-membership.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const reply=(data,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});
@@ -17,6 +18,11 @@ export async function POST(req){
  const product=products[sku],pid=p.prices[sku];
  const wallets=await adminDb(p,"vmv_customer_wallets?select=user_id&user_id=eq."+encodeURIComponent(u.data.id)+"&limit=1");
  if(wallets.length!==1)return reply({error:"Cuenta comercial no habilitada."},403);
+ if(sku==="membership"){
+  const membership=await resolveSandboxMembership({db:(path,options)=>adminDb(p,path,options),api:(path,options)=>paddleApi(p,path,options),userId:u.data.id,reconcile:true});
+  if(membership.canResume)return reply({checkout:checkoutPage+"?_ptxn="+encodeURIComponent(membership.transactionId),mode:"sandbox"});
+  if(!membership.canStart)return reply({error:"Ya existe una membresía o una compra pendiente. Consulta su estado en Mi cuenta antes de continuar."},409);
+ }
  const price=await paddleApi(p,"prices/"+pid);
  if(price.id!==pid||price.status!=="active"||price.unit_price?.amount!==String(product.cents)||price.unit_price?.currency_code!=="USD"||(product.recurring?(price.billing_cycle?.interval!=="month"||price.billing_cycle?.frequency!==1):price.billing_cycle!==null))return reply({error:"El precio de Paddle no coincide con el catálogo."},503);
  const rows=await adminDb(p,"vmv_paddle_sandbox_orders",{method:"POST",body:{user_id:u.data.id,sku,price_id:pid,price_cents:product.cents,test_credits:product.credits}});
