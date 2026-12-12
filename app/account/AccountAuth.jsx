@@ -11,15 +11,15 @@ function Dashboard({user,verified,busy,onLogout}){
  const [tab,T]=useState("home"),[drafts,D]=useState(null),[title,Title]=useState(""),[idea,Idea]=useState(""),[working,W]=useState(false),[notice,N]=useState(""),[failed,F]=useState(false);
  async function readDrafts(){
   N("");F(false);
-  try{const r=await fetch(draftEndpoint,{cache:"no-store"});const d=await r.json();if(!r.ok||!Array.isArray(d.drafts))throw Error(d.error||"No se pudo cargar la biblioteca.");D(d.drafts);}
-  catch(e){D(null);N(e.message);F(true);}
+  try{const r=await fetch(draftEndpoint,{cache:"no-store"});const d=await r.json();if(!r.ok||!Array.isArray(d.drafts))throw Error(d.error||"No se pudo cargar la biblioteca.");D(d.drafts);return true;}
+  catch(e){D(null);N(e.message);F(true);return false;}
  }
  useEffect(()=>{readDrafts();},[]);
  function navigate(t){T(t);N("");F(false);if(t==="videos"||t==="home")readDrafts();}
  async function change(payload){
   W(true);N("");F(false);
   try{const r=await fetch(draftEndpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store"});const d=await r.json();if(!r.ok)throw Error(d.error||"No se pudo guardar.");
-   if(payload.action==="create"){Title("");Idea("");T("videos");}await readDrafts();N(payload.action==="create"?"Borrador guardado en tu cuenta.":"Borrador eliminado.");
+   if(payload.action==="create"){Title("");Idea("");T("videos");}const loaded=await readDrafts();if(loaded)N(payload.action==="create"?"Borrador guardado en tu cuenta.":"Borrador eliminado.");else N("El cambio se guardó, pero no pudimos actualizar la biblioteca. Vuelve a intentarlo desde Mis videos.");
   }catch(e){N(e.message);F(true);}finally{W(false);}
  }
  return <div style={{minWidth:0}}>
