@@ -3,6 +3,64 @@ import {useEffect,useState} from "react";
 const endpoint="/api/commercial-auth";
 const linkStyle={background:"transparent",border:0,textDecoration:"underline",font:"inherit",color:"#211d32",cursor:"pointer",padding:0};
 const secondary={...linkStyle,textDecoration:"none",border:"1px solid #d8d2df",borderRadius:14,padding:"12px 16px",fontWeight:700};
+const draftEndpoint="/api/commercial-drafts";
+const sections=[["home","Inicio","M3 11 12 3l9 8v10H3z M9 21v-7h6v7"],["videos","Mis videos","M3 5h18v14H3z M10 9l5 3-5 3z"],["create","Crear","M12 3v18 M3 12h18"],["account","Mi cuenta","M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21v-2a8 8 0 0 1 16 0v2"]];
+const boxStyle={border:"2px solid #211d32",borderRadius:18,padding:18,background:"#fffdf8"};
+const tileStyle={...boxStyle,boxShadow:"3px 3px 0 #211d32"};
+function Dashboard({user,verified,busy,onLogout}){
+ const [tab,T]=useState("home"),[drafts,D]=useState(null),[title,Title]=useState(""),[idea,Idea]=useState(""),[working,W]=useState(false),[notice,N]=useState(""),[failed,F]=useState(false);
+ async function readDrafts(){
+  N("");F(false);
+  try{const r=await fetch(draftEndpoint,{cache:"no-store"});const d=await r.json();if(!r.ok||!Array.isArray(d.drafts))throw Error(d.error||"No se pudo cargar la biblioteca.");D(d.drafts);}
+  catch(e){D(null);N(e.message);F(true);}
+ }
+ useEffect(()=>{readDrafts();},[]);
+ function navigate(t){T(t);N("");F(false);if(t==="videos"||t==="home")readDrafts();}
+ async function change(payload){
+  W(true);N("");F(false);
+  try{const r=await fetch(draftEndpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store"});const d=await r.json();if(!r.ok)throw Error(d.error||"No se pudo guardar.");
+   if(payload.action==="create"){Title("");Idea("");T("videos");}await readDrafts();N(payload.action==="create"?"Borrador guardado en tu cuenta.":"Borrador eliminado.");
+  }catch(e){N(e.message);F(true);}finally{W(false);}
+ }
+ return <div style={{minWidth:0}}>
+ {verified&&<p role="status" style={{background:"#e9f8ed",color:"#1a5833",borderRadius:14,padding:14}}>Correo verificado correctamente.</p>}
+ <nav aria-label="Panel de clientes" style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10,margin:"8px 0 28px"}}>{sections.map(([id,label,path])=><button key={id} type="button" aria-current={tab===id?"page":undefined} onClick={()=>navigate(id)} style={{...tileStyle,display:"flex",alignItems:"center",gap:8,justifyContent:"center",padding:"12px 6px",fontWeight:800,fontSize:"clamp(13px, 3.4vw, 16px)",color:"#211d32",background:tab===id?"#ffe082":"#fffdf8",cursor:"pointer"}}><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg>{label}</button>)}</nav>
+ {tab==="home"&&<>
+ <div className="eyebrow">Tu estudio personal</div><h2 style={{margin:"12px 0"}}>¡Vamos a crear!</h2><p>Organiza tus ideas y prepara tu próximo video.</p>
+ <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12,margin:"20px 0"}}>
+ <div style={{...tileStyle,background:"#ffe082"}}><div style={{fontSize:14,fontWeight:800}}>Borradores</div><h2 style={{margin:"6px 0"}}>{drafts===null?"—":drafts.length}</h2><button type="button" style={linkStyle} onClick={()=>navigate("videos")}>Ver biblioteca</button></div>
+ <div style={{...tileStyle,background:"#f0e9ff"}}><div style={{fontSize:14,fontWeight:800}}>Créditos</div><h2 style={{margin:"6px 0"}}>—</h2><small>No habilitados</small></div>
+ </div>
+ <div style={boxStyle}><h3>Tu próxima idea viral</h3><p>Guarda una idea para trabajarla después, sin ningún cargo.</p><button type="button" className="cta" onClick={()=>navigate("create")}>Crear borrador</button></div>
+ </>}
+ {tab==="videos"&&<>
+ <div className="eyebrow">Biblioteca personal</div><h2>Mis videos</h2><p>Tus borradores privados. La generación y descarga de videos todavía no están habilitadas.</p>
+ <button type="button" className="cta" onClick={()=>navigate("create")}>Nuevo borrador</button>
+ <div style={{display:"grid",gap:12,marginTop:20}}>
+ {drafts===null?<p role="status">{failed?"No se pudo cargar la biblioteca.":"Cargando tus borradores…"}</p>:drafts.length===0?<div style={{...boxStyle,textAlign:"center",padding:"28px 14px"}}><h3>Aún no tienes borradores</h3><p>Tu primera idea aparecerá aquí.</p></div>:drafts.map(d=><article key={d.id} style={tileStyle}><div className="eyebrow">Borrador</div><h3 style={{overflowWrap:"anywhere"}}>{d.title}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{d.idea}</p><small>{new Date(d.created_at).toLocaleDateString("es-US")}</small><div style={{marginTop:12}}><button type="button" style={linkStyle} disabled={working} onClick={()=>{if(window.confirm("¿Eliminar este borrador?"))change({action:"delete",id:d.id});}}>Eliminar borrador</button></div></article>)}
+ </div>
+ {failed&&<button type="button" style={secondary} onClick={readDrafts}>Reintentar</button>}
+ </>}
+ {tab==="create"&&<>
+ <div className="eyebrow">Crea a tu ritmo</div><h2>Nuevo video</h2><p>Describe lo que quieres crear. Por ahora puedes guardar el concepto; no se generarán videos ni se consumirán créditos.</p>
+ <form className="help-form" onSubmit={e=>{e.preventDefault();change({action:"create",title,idea});}}>
+ <label>Título<input required maxLength={100} value={title} onChange={e=>Title(e.target.value)} placeholder="Ej. Un reto de matemáticas"/></label>
+ <label>Tu idea<textarea required rows={5} maxLength={1000} value={idea} onChange={e=>Idea(e.target.value)} placeholder="¿Qué quieres que suceda en el video?"/></label>
+ <small style={{textAlign:"right"}}>{idea.length}/1000 caracteres</small>
+ <button type="submit" className="cta" disabled={working||!title.trim()||!idea.trim()}>{working?"Guardando…":"Guardar borrador"}</button>
+ </form>
+ </>}
+ {tab==="account"&&<>
+ <div className="eyebrow">Configuración</div><h2>Mi cuenta</h2><div style={{...boxStyle,marginBottom:14}}><h3>Mi perfil</h3><p style={{overflowWrap:"anywhere"}}>{user.email}</p><p>Correo verificado · Acceso privado de prueba</p></div>
+ <div style={{...boxStyle,marginBottom:14}}><h3>Membresía y créditos</h3><p>Los pagos y las compras de créditos no están disponibles durante esta prueba.</p></div>
+ <div style={{...boxStyle,marginBottom:14}}><h3>Redes sociales</h3><p>YouTube y Facebook: conexiones aún no habilitadas.</p></div>
+ <div style={{...boxStyle,marginBottom:14}}><h3>ChatGPT</h3><p>La conexión individual al estudio creativo todavía no está habilitada.</p></div>
+ <p><a href="/support">Centro de ayuda</a> · <a href="/docs">Documentación</a></p>
+ <button className="cta" disabled={busy} onClick={onLogout}>{busy?"Cerrando…":"Cerrar sesión"}</button>
+ </>}
+ {notice&&<p role={failed?"alert":"status"} style={{padding:12,background:failed?"#fff0ee":"#e9f8ed",color:failed?"#9d2626":"#1a5833",borderRadius:12}}>{notice}</p>}
+ </div>;
+}
 export default function AccountAuth(){
  const [mode,M]=useState("login"),[user,U]=useState(null),[ready,R]=useState(false),[email,E]=useState(""),[password,P]=useState(""),[busy,B]=useState(false),[message,S]=useState(""),[error,X]=useState(false),[verified,V]=useState(false);
  async function refresh(){const r=await fetch(endpoint,{cache:"no-store"});const d=await r.json();if(!r.ok)throw Error(d.error||"Acceso no disponible.");U(d.user);M(d.recovery?"reset":"login");R(true);}
@@ -27,10 +85,7 @@ export default function AccountAuth(){
  const mailUrl=gmail?"https://mail.google.com/":outlook?"https://outlook.live.com/mail/":null;
  return <section className="panel" style={{marginTop:20,background:"#fffdf8"}}>
  <div className="eyebrow">Acceso privado de prueba</div>
- {user&&mode!=="reset"?<>
- {verified&&<div role="status" style={{background:"#e9f8ed",color:"#1a5833",borderRadius:14,padding:14,margin:"12px 0"}}>Correo verificado correctamente. Ya tienes acceso a tu cuenta.</div>}
- <h2>¡Bienvenido a VMV Viral!</h2><p>{user.email}</p><p>Identidad verificada. La biblioteca, los créditos y las redes sociales aún no están habilitados.</p><button className="cta" disabled={busy} onClick={()=>submit("logout")}>Cerrar sesión</button>
- </>:waiting?<>
+ {user&&mode!=="reset"?<Dashboard user={user} verified={verified} busy={busy} onLogout={()=>submit("logout")}/> :waiting?<>
  <div style={{textAlign:"center",maxWidth:520,margin:"18px auto 0"}}>
  <div aria-hidden="true" style={{width:82,height:82,display:"grid",placeItems:"center",margin:"0 auto 18px",borderRadius:26,background:"#f0e9ff",border:"2px solid #211d32",boxShadow:"4px 4px 0 #211d32",color:"#211d32"}}><svg width="46" height="46" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="10" width="38" height="28" rx="5"/><path d="m7 13 17 13 17-13"/></svg></div>
  <div className="eyebrow">Un último paso</div>
