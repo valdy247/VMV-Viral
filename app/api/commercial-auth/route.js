@@ -38,6 +38,11 @@ export async function POST(req){
    if(!r.ok||!verifiedUser(cfg,r.data.user)||emailOf(r.data.user.email)!==email||typeof r.data.access_token!=="string"||!tokenLifetime(r.data))return reply({error:"No se pudo iniciar sesión. Revisa tus credenciales y confirma tu correo."},401);
    const res=reply({ok:true});res.cookies.set(COOKIE,r.data.access_token,{...cookieOptions,maxAge:tokenLifetime(r.data)});clear(res,RECOVERY);clear(res,FLOW);return res;
   }
+  if(a.action==="resend"){
+   const r=await authRequest(cfg,"resend?redirect_to="+encodeURIComponent(CALLBACK),{method:"POST",payload:{type:"signup",email}});
+   if(!r.ok)return reply({error:r.status===429?"Espera un momento antes de solicitar otro correo.":"No se pudo reenviar el correo. Inténtalo más tarde."},r.status===429?429:400);
+   return reply({ok:true,message:"Si tu cuenta está pendiente de verificación, recibirás un nuevo correo."});
+  }
   if(a.action==="signup"||a.action==="recover"){
    if(a.action==="signup"&&(typeof a.password!=="string"||a.password.length<12||a.password.length>128))return reply({error:"Usa entre 12 y 128 caracteres."},400);
    const flow=newFlow(a.action,email);
