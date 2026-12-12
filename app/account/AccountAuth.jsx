@@ -4,18 +4,22 @@ const endpoint="/api/commercial-auth";
 const linkStyle={background:"transparent",border:0,textDecoration:"underline",font:"inherit",color:"#211d32",cursor:"pointer",padding:0};
 const secondary={...linkStyle,textDecoration:"none",border:"1px solid #d8d2df",borderRadius:14,padding:"12px 16px",fontWeight:700};
 const draftEndpoint="/api/commercial-drafts";
+const studioEndpoint="/api/commercial-studio";
+const dollars=cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
 const sections=[["home","Inicio","M3 11 12 3l9 8v10H3z M9 21v-7h6v7"],["videos","Mis videos","M3 5h18v14H3z M10 9l5 3-5 3z"],["create","Crear","M12 3v18 M3 12h18"],["account","Mi cuenta","M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21v-2a8 8 0 0 1 16 0v2"]];
 const boxStyle={border:"2px solid #211d32",borderRadius:18,padding:18,background:"#fffdf8"};
 const tileStyle={...boxStyle,boxShadow:"3px 3px 0 #211d32"};
 function Dashboard({user,verified,busy,onLogout}){
  const [tab,T]=useState("home"),[drafts,D]=useState(null),[title,Title]=useState(""),[idea,Idea]=useState(""),[working,W]=useState(false),[notice,N]=useState(""),[failed,F]=useState(false);
+ const [studio,Studio]=useState(null),[studioError,StudioError]=useState(false);
+ async function readStudio(){StudioError(false);try{const r=await fetch(studioEndpoint,{cache:"no-store"});const d=await r.json();if(!r.ok||!d.wallet||!Array.isArray(d.catalog)||!Array.isArray(d.packages)||!Array.isArray(d.jobs))throw Error("studio_unavailable");Studio(d);}catch{Studio(null);StudioError(true);}}
  async function readDrafts(){
   N("");F(false);
   try{const r=await fetch(draftEndpoint,{cache:"no-store"});const d=await r.json();if(!r.ok||!Array.isArray(d.drafts))throw Error(d.error||"No se pudo cargar la biblioteca.");D(d.drafts);return true;}
   catch(e){D(null);N(e.message);F(true);return false;}
  }
- useEffect(()=>{readDrafts();},[]);
- function navigate(t){T(t);N("");F(false);if(t==="videos"||t==="home")readDrafts();}
+ useEffect(()=>{readDrafts();readStudio();},[]);
+ function navigate(t){T(t);N("");F(false);readStudio();if(t==="videos"||t==="home")readDrafts();}
  async function change(payload){
   W(true);N("");F(false);
   try{const r=await fetch(draftEndpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store"});const d=await r.json();if(!r.ok)throw Error(d.error||"No se pudo guardar.");
@@ -29,12 +33,14 @@ function Dashboard({user,verified,busy,onLogout}){
  <div className="eyebrow">Tu estudio personal</div><h2 style={{margin:"12px 0"}}>¡Vamos a crear!</h2><p>Organiza tus ideas y prepara tu próximo video.</p>
  <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12,margin:"20px 0"}}>
  <div style={{...tileStyle,background:"#ffe082"}}><div style={{fontSize:14,fontWeight:800}}>Borradores</div><h2 style={{margin:"6px 0"}}>{drafts===null?"—":drafts.length}</h2><button type="button" style={linkStyle} onClick={()=>navigate("videos")}>Ver biblioteca</button></div>
- <div style={{...tileStyle,background:"#f0e9ff"}}><div style={{fontSize:14,fontWeight:800}}>Créditos</div><h2 style={{margin:"6px 0"}}>—</h2><small>No habilitados</small></div>
+ <div style={{...tileStyle,background:"#f0e9ff"}}><div style={{fontSize:14,fontWeight:800}}>Créditos</div><h2 style={{margin:"6px 0"}}>{studio?studio.wallet.available:"—"}</h2><small>{studio?studio.wallet.reserved+" reservados":studioError?"No disponible":"Cargando…"}</small></div>
  </div>
+ {studioError&&<p role="alert">No pudimos consultar tus créditos. <button style={linkStyle} type="button" onClick={readStudio}>Reintentar</button></p>}
  <div style={boxStyle}><h3>Tu próxima idea viral</h3><p>Guarda una idea para trabajarla después, sin ningún cargo.</p><button type="button" className="cta" onClick={()=>navigate("create")}>Crear borrador</button></div>
  </>}
  {tab==="videos"&&<>
- <div className="eyebrow">Biblioteca personal</div><h2>Mis videos</h2><p>Tus borradores privados. La generación y descarga de videos todavía no están habilitadas.</p>
+ <div className="eyebrow">Biblioteca personal</div><h2>Mis videos</h2><p>Tu biblioteca personal de videos y borradores.</p>
+ {studio&&<div style={{...boxStyle,marginBottom:18}}><h3>Videos producidos</h3>{studio.jobs.length===0?<p>Aún no has generado videos.</p>:studio.jobs.map(j=><div key={j.id} style={{padding:"12px 0",borderBottom:"1px solid #ddd5e3"}}><strong>{j.title}</strong><p>{j.state==="ready"?"Listo":j.state==="failed"?"No completado":"En preparación"} · {j.credit_cost} créditos</p></div>)}</div>}
  <button type="button" className="cta" onClick={()=>navigate("create")}>Nuevo borrador</button>
  <div style={{display:"grid",gap:12,marginTop:20}}>
  {drafts===null?<p role="status">{failed?"No se pudo cargar la biblioteca.":"Cargando tus borradores…"}</p>:drafts.length===0?<div style={{...boxStyle,textAlign:"center",padding:"28px 14px"}}><h3>Aún no tienes borradores</h3><p>Tu primera idea aparecerá aquí.</p></div>:drafts.map(d=><article key={d.id} style={tileStyle}><div className="eyebrow">Borrador</div><h3 style={{overflowWrap:"anywhere"}}>{d.title}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{d.idea}</p><small>{new Date(d.created_at).toLocaleDateString("es-US")}</small><div style={{marginTop:12}}><button type="button" style={linkStyle} disabled={working} onClick={()=>{if(window.confirm("¿Eliminar este borrador?"))change({action:"delete",id:d.id});}}>Eliminar borrador</button></div></article>)}
@@ -42,7 +48,8 @@ function Dashboard({user,verified,busy,onLogout}){
  {failed&&<button type="button" style={secondary} onClick={readDrafts}>Reintentar</button>}
  </>}
  {tab==="create"&&<>
- <div className="eyebrow">Crea a tu ritmo</div><h2>Nuevo video</h2><p>Describe lo que quieres crear. Por ahora puedes guardar el concepto; no se generarán videos ni se consumirán créditos.</p>
+ <div className="eyebrow">Crea a tu ritmo</div><h2>Nuevo video</h2><p>Describe lo que quieres crear. Guarda el concepto sin consumir créditos.</p>
+ {studio&&<div style={{...boxStyle,marginBottom:16,background:"#f0e9ff"}}><h3>Estilos de producción</h3>{studio.catalog.map(c=><div key={c.code} style={{marginTop:12}}><strong>{c.label}</strong><p>{c.duration_seconds} segundos · {c.credit_cost} créditos</p><small>{c.generation_enabled?"Pendiente de conexión al motor":"Próximamente"}</small></div>)}</div>}
  <form className="help-form" onSubmit={e=>{e.preventDefault();change({action:"create",title,idea});}}>
  <label>Título<input required maxLength={100} value={title} onChange={e=>Title(e.target.value)} placeholder="Ej. Un reto de matemáticas"/></label>
  <label>Tu idea<textarea required rows={5} maxLength={1000} value={idea} onChange={e=>Idea(e.target.value)} placeholder="¿Qué quieres que suceda en el video?"/></label>
@@ -52,7 +59,7 @@ function Dashboard({user,verified,busy,onLogout}){
  </>}
  {tab==="account"&&<>
  <div className="eyebrow">Configuración</div><h2>Mi cuenta</h2><div style={{...boxStyle,marginBottom:14}}><h3>Mi perfil</h3><p style={{overflowWrap:"anywhere"}}>{user.email}</p><p>Correo verificado · Acceso privado de prueba</p></div>
- <div style={{...boxStyle,marginBottom:14}}><h3>Membresía y créditos</h3><p>Los pagos y las compras de créditos no están disponibles durante esta prueba.</p></div>
+ <div style={{...boxStyle,marginBottom:14}}><h3>Membresía y créditos</h3><p>Plan previsto: $4.99 USD al mes, más créditos de producción.</p><p><strong>{studio?studio.wallet.available:"—"} créditos disponibles</strong> · {studio?studio.wallet.reserved:"—"} reservados</p><p>Precios de lanzamiento previstos. Compras no habilitadas durante la prueba.</p>{studio?.packages.map(p=><div key={p.code} style={{...boxStyle,marginTop:10,display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><strong>{p.credits} créditos</strong><strong>{dollars(p.price_cents)}</strong></div>)}{studioError&&<button type="button" style={linkStyle} onClick={readStudio}>Reintentar consulta</button>}</div>
  <div style={{...boxStyle,marginBottom:14}}><h3>Redes sociales</h3><p>YouTube y Facebook: conexiones aún no habilitadas.</p></div>
  <div style={{...boxStyle,marginBottom:14}}><h3>ChatGPT</h3><p>La conexión individual al estudio creativo todavía no está habilitada.</p></div>
  <p><a href="/support">Centro de ayuda</a> · <a href="/docs">Documentación</a></p>
