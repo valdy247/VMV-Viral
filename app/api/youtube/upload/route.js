@@ -1,8 +1,0 @@
-import {authorized,configured,reply,SITE} from "../../../../lib/youtube-oauth.mjs";
-import {uploadLibrary,uploadVideo} from "../../../../lib/youtube-upload.mjs";
-export const runtime="nodejs";
-export const dynamic="force-dynamic";
-export const maxDuration=180;
-const messages={invalid_input:"Completa los datos y confirma la publicación.",invalid_time:"Selecciona una fecha futura (mínimo 5 minutos, máximo 90 días).",upload_permission:"Reconecta YouTube y autoriza la publicación.",invalid_grant:"La autorización caducó. Reconecta YouTube.",wrong_channel:"El canal autorizado no es @ValdyMena.",existing_attempt:"Este video ya tiene un intento registrado. Comprueba el registro y YouTube Studio antes de repetir.",invalid_media:"No se pudo verificar el MP4 original.",upload_unconfirmed:"No se confirmó el resultado. Revisa YouTube Studio; no se repetirá automáticamente.",backend_unavailable:"El registro de publicaciones no está disponible."};
-export async function GET(req){if(!authorized(req))return reply({error:"Acceso privado requerido"},401);try{return reply(await uploadLibrary());}catch{return reply({error:"No se pudo consultar la biblioteca."},503);}}
-export async function POST(req){if(!authorized(req))return reply({error:"Acceso privado requerido"},401);if(req.headers.get("origin")!==SITE)return reply({error:"Origen no autorizado"},403);if(!configured())return reply({error:"Configuración incompleta"},503);try{const raw=await req.text();if(raw.length>16000)return reply({error:"Solicitud demasiado grande"},413);const x=JSON.parse(raw);return reply(await uploadVideo(x));}catch(e){return reply({error:messages[e.message]||"No se pudo completar la solicitud. Consulta el registro antes de repetir."},e.message==="existing_attempt"?409:502);}}

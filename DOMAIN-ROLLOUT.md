@@ -1,0 +1,5 @@
+# Domain rollout — commercial branch only
+
+Public web: https://viral.valdyweb.com (Vercel branch alias for feature/vmv-commercial-beta). Do not change the apex or www. Authoritative DNS is external; add only the provider-recommended subdomain CNAME once this build is READY and public routes are verified. Do not move nameservers. Legacy admin and owner API routes have been removed from this branch only; main remains unchanged. Future authenticated customer APIs must be new routes with per-user authorization.
+
+Proposed MCP: https://api.viral.valdyweb.com/mcp, reserved as a design target only. Bind to a separate commercial Render service once persistent multi-user OAuth, storage and generation are validated. Do not alias the owner MCP or the temporary invite-only pilot. Set the canonical issuer/resource to this exact origin, verify HTTPS, discovery, OAuth callback and audience. Domain verification in OpenAI requires the actual challenge generated in the verified developer account; never invent a TXT record.
