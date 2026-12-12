@@ -37,7 +37,7 @@ export default function PaddleCheckout({token,transaction,order}){
     displayMode:"inline",variant:"one-page",theme:"light",locale:"es",
     frameTarget:"vmv-paddle-frame",frameInitialHeight:"450",
     frameStyle:"width: 100%; min-width: 312px; background-color: transparent; border: none;",
-    showAddDiscounts:false,successUrl:receiptUrl
+    showAddDiscounts:false,allowLogout:false,successUrl:receiptUrl
    }},eventCallback:e=>{
     if(e.name==="checkout.error"){S("No se pudo cargar o completar el formulario. Revisa los datos o vuelve a intentarlo.");return;}
     if(e.data?.transaction_id!==transaction)return;

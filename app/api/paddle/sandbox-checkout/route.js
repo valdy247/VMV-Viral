@@ -2,6 +2,7 @@ import {NextResponse} from "next/server";
 import {config,authRequest,verifiedUser,trustedOrigin,COOKIE,RECOVERY,SITE} from "../../../../lib/commercial-auth.mjs";
 import {products,paddleConfig,paddleApi,adminDb,readRaw,txnId,checkoutPage} from "../../../../lib/paddle-sandbox.mjs";
 import {resolveSandboxMembership} from "../../../../lib/paddle-sandbox-membership.mjs";
+import {resolveCheckoutCustomer} from "../../../../lib/paddle-sandbox-customer.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const reply=(data,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});
@@ -25,10 +26,11 @@ export async function POST(req){
  }
  const price=await paddleApi(p,"prices/"+pid);
  if(price.id!==pid||price.status!=="active"||price.unit_price?.amount!==String(product.cents)||price.unit_price?.currency_code!=="USD"||(product.recurring?(price.billing_cycle?.interval!=="month"||price.billing_cycle?.frequency!==1):price.billing_cycle!==null))return reply({error:"El precio de Paddle no coincide con el catálogo."},503);
- const rows=await adminDb(p,"vmv_paddle_sandbox_orders",{method:"POST",body:{user_id:u.data.id,sku,price_id:pid,price_cents:product.cents,test_credits:product.credits}});
+ const customerId=await resolveCheckoutCustomer((path,options)=>paddleApi(p,path,options),u.data.email);
+ const rows=await adminDb(p,"vmv_paddle_sandbox_orders",{method:"POST",body:{user_id:u.data.id,sku,price_id:pid,price_cents:product.cents,test_credits:product.credits,expected_customer_id:customerId}});
  const order=rows[0];if(!order?.id)throw Error("order_missing");
- const txn=await paddleApi(p,"transactions",{method:"POST",body:{items:[{price_id:pid,quantity:1}],collection_mode:"automatic",currency_code:"USD",custom_data:{vmv_sandbox_order:order.id},checkout:{url:checkoutPage}}});
- if(!txnId(txn.id))throw Error("invalid_transaction");
+ const txn=await paddleApi(p,"transactions",{method:"POST",body:{items:[{price_id:pid,quantity:1}],collection_mode:"automatic",currency_code:"USD",customer_id:customerId,custom_data:{vmv_sandbox_order:order.id},checkout:{url:checkoutPage}}});
+ if(!txnId(txn.id)||txn.customer_id!==customerId)throw Error("invalid_transaction");
  const updated=await adminDb(p,"vmv_paddle_sandbox_orders?id=eq."+order.id+"&state=eq.created&transaction_id=is.null",{method:"PATCH",body:{transaction_id:txn.id}});
  if(updated.length!==1)throw Error("order_update_failed");
  return reply({checkout:checkoutPage+"?_ptxn="+encodeURIComponent(txn.id),mode:"sandbox"});

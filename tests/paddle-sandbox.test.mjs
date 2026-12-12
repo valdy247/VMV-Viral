@@ -28,3 +28,5 @@ test("only completed matching transaction may fulfill a test order",()=>{
  }
  assert.equal(validCompleted({...evt,event_type:"transaction.paid"},order),false);
 });
+
+test("bound customer must match signed completed event",()=>{const customer="ctm_"+"e".repeat(26);const bound={...order,expected_customer_id:customer};assert.equal(validCompleted(evt,bound),false);const good=structuredClone(evt);good.data.customer_id=customer;assert.equal(validCompleted(good,bound),true);good.data.customer_id="ctm_"+"f".repeat(26);assert.equal(validCompleted(good,bound),false);});
