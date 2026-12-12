@@ -1,6 +1,6 @@
 import {NextResponse} from "next/server";
 import {config,authRequest,verifiedUser,PROJECT_URL,COOKIE,RECOVERY} from "../../../lib/commercial-auth.mjs";
-import {paddleConfig} from "../../../lib/paddle-sandbox.mjs";
+import {paddleConfig,adminDb,uuid} from "../../../lib/paddle-sandbox.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const reply=(data,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});
@@ -18,8 +18,15 @@ export async function GET(req){
  read("vmv_customer_video_jobs?select=id,title,style,credit_cost,state,created_at&order=created_at.desc&limit=100")
  ]);
  if(!wallets.length)return reply({error:"Tu cuenta comercial todavía no está habilitada."},403);
- const sandboxEnabled=paddleConfig().enabled;
- const sandboxOrders=sandboxEnabled?await read("vmv_paddle_sandbox_orders?select=id,sku,price_cents,test_credits,state,created_at&order=created_at.desc&limit=50"):[];
+ const paddle=paddleConfig(),sandboxEnabled=paddle.enabled;
+ let sandboxOrders=sandboxEnabled?await read("vmv_paddle_sandbox_orders?select=id,sku,price_cents,test_credits,state,created_at&order=created_at.desc&limit=50"):[];
+ if(sandboxEnabled){
+ if(!uuid(u.data.id))throw Error("invalid_user");
+ const statuses=await adminDb(paddle,"rpc/vmv_sandbox_order_refund_status",{method:"POST",body:{p_user_id:u.data.id}});
+ if(!Array.isArray(statuses))throw Error("refund_status_unavailable");
+ const byOrder=new Map(statuses.map(s=>[s.order_id,s.refund_status]));
+ sandboxOrders=sandboxOrders.map(o=>({...o,refund_status:byOrder.get(o.id)||"none"}));
+ }
  return reply({wallet:wallets[0],packages,catalog,jobs,sandboxEnabled,sandboxOrders});
  }catch{return reply({error:"No pudimos cargar el saldo y el catálogo. Inténtalo nuevamente."},503);}
 }
