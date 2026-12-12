@@ -1,0 +1,7 @@
+# Durable commercial video queue — closed gate
+- Database migration applied to the isolated commercial project, with a subsequent alias ambiguity correction. This file contains final function definitions.
+- Enqueue checks account state, current catalog price, enabled catalog, exact request fingerprint and funds. Reservation and draft insertion are atomic.
+- Claim uses row locking and skip locked, one job per claim, a 15-minute lease bounded by a 1-hour deadline and a maximum of three claims. Settlement requires the matching lease. Media uses an attempt-specific path to prevent stale attempts overwriting the chosen video.
+- Successful settlement requires a matching storage object; failure releases credits; repeated identical settlement is idempotent. Expiry is an explicit service RPC, not yet a scheduled process.
+- Tested in a rolled-back database transaction: disabled catalog, wrong price, repeat request, changed draft, reservation accounting, exclusive active claim, missing media rejection, wrong lease rejection, repeated release, expired lease reclaim and final attempt expiry with credit return. The original account, wallet and catalog were restored. RLS and service-only privileges verified.
+- Pending: a dedicated worker and admission API, semantic validation and quote approval, real MP4 upload and success capture, continuous expiry polling, concurrency and restart integration tests, orphan cleanup, per-account limits and least-privilege worker access. Catalog remains disabled; no actual credits granted.
