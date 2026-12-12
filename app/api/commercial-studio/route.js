@@ -1,5 +1,6 @@
 import {NextResponse} from "next/server";
 import {config,authRequest,verifiedUser,PROJECT_URL,COOKIE,RECOVERY} from "../../../lib/commercial-auth.mjs";
+import {paddleConfig} from "../../../lib/paddle-sandbox.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const reply=(data,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});
@@ -17,6 +18,8 @@ export async function GET(req){
  read("vmv_customer_video_jobs?select=id,title,style,credit_cost,state,created_at&order=created_at.desc&limit=100")
  ]);
  if(!wallets.length)return reply({error:"Tu cuenta comercial todavía no está habilitada."},403);
- return reply({wallet:wallets[0],packages,catalog,jobs});
+ const sandboxEnabled=paddleConfig().enabled;
+ const sandboxOrders=sandboxEnabled?await read("vmv_paddle_sandbox_orders?select=id,sku,price_cents,test_credits,state,created_at&order=created_at.desc&limit=50"):[];
+ return reply({wallet:wallets[0],packages,catalog,jobs,sandboxEnabled,sandboxOrders});
  }catch{return reply({error:"No pudimos cargar el saldo y el catálogo. Inténtalo nuevamente."},503);}
 }
