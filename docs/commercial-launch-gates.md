@@ -24,3 +24,8 @@ Goal: 100 independent customers can register, pay, authorize VMV inside ChatGPT,
 - Each gate needs code, automated checks, applicable real integration tests, and recorded evidence; a successful build alone is not an end-to-end test.
 - Track external blockers separately: Paddle Live, public ChatGPT distribution, Google OAuth/YouTube audit and quota, Meta app review and permissions, provider budget/capacity.
 - A paid subscription is not a real entitlement until validated server-side. Sandbox and real balances must remain separated.
+
+## Evidence update and administration
+- New account-bound sandbox membership completed and customer portal opened successfully on 2026-12-12. Legacy mismatched membership canceled without losing history.
+- Lifecycle journal is audit-only, deduplicates signed event IDs, and separates renewal transactions from initial fulfillment. Canonical API verification remains required for entitlements. Notification subscriptions and real integration verification pending.
+- Include owner-only administration before public launch: audited role checks, customer and subscription management, refunds with explicit confirmation, credit adjustments with immutable ledger, publication/job oversight, costs, incident review and least-privilege access. No secrets or payment card data exposed.
