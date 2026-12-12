@@ -1,0 +1,8 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {config,allowed,verifiedUser,newFlow,encodeFlow,decodeFlow,trustedOrigin,tokenLifetime} from "../lib/commercial-auth.mjs";
+const env={VMV_COMMERCIAL_AUTH_TEST_ENABLED:"true",VMV_COMMERCIAL_TEST_EMAILS:" tester@example.invalid ",VMV_COMMERCIAL_PUBLISHABLE_KEY:"sb_publishable_test"};
+test("commercial access fails closed by default",()=>{assert.equal(config({}).enabled,false);assert.equal(config({...env,VMV_COMMERCIAL_TEST_EMAILS:""}).enabled,false);assert.equal(config({...env,VMV_COMMERCIAL_PUBLISHABLE_KEY:"sb_secret_test"}).enabled,false);});
+test("allowlist and confirmed identity required",()=>{const c=config(env);assert.equal(allowed(c,"TESTER@example.invalid"),true);assert.equal(allowed(c,"other@example.invalid"),false);assert.equal(verifiedUser(c,{id:"x",email:"tester@example.invalid"}),false);assert.equal(verifiedUser(c,{id:"x",email:"tester@example.invalid",email_confirmed_at:"date"}),true);assert.equal(verifiedUser(c,{id:"x",email:"other@example.invalid",email_confirmed_at:"date"}),false);});
+test("PKCE flow preserves mode and email",()=>{const f=newFlow("recover","TESTER@example.invalid");assert.equal(f.challenge.length,43);assert.deepEqual(decodeFlow(encodeFlow(f)),{mode:"recover",email:"tester@example.invalid",verifier:f.verifier});assert.equal(decodeFlow("bad"),null);});
+test("rejects other origins and caps session",()=>{const req=(origin,host)=>({headers:new Headers({origin,host})});assert.equal(trustedOrigin(req("https://viral.valdyweb.com","viral.valdyweb.com")),true);assert.equal(trustedOrigin(req("https://other.example","viral.valdyweb.com")),false);assert.equal(tokenLifetime({expires_in:7200}),3600);});
