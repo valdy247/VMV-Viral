@@ -17,12 +17,14 @@ export async function POST(req) {
     const worker = workerConfig();
     if (!cinemaAvailableFor(worker, session.userId)) return reply({ error: "Cinema aún no está disponible para esta cuenta." }, 403);
     let spec;
-    try { spec = cinemaDraft(JSON.parse((await readRaw(req, 8192)).toString("utf8"))); }
+    try { spec = cinemaDraft(JSON.parse((await readRaw(req, 24576)).toString("utf8"))); }
     catch { return reply({ error: "Solicitud de video inválida." }, 400); }
     if (!spec) return reply({ error: "Comprueba la escena, los personajes y el diálogo." }, 400);
 
     const { draft, expectedCost } = spec;
-    const id = await adminDb(worker, "rpc/vmv_enqueue_cinema", {
+    if (draft.scenes && process.env.VMV_COMMERCIAL_CINEMA_STORY_ENABLED !== "true") return reply({ error: "Los videos por escenas aún no están habilitados." }, 403);
+    const rpc = draft.scenes ? "rpc/vmv_enqueue_cinema_storyboard" : "rpc/vmv_enqueue_cinema";
+    const id = await adminDb(worker, rpc, {
       method: "POST",
       body: { p_user: session.userId, p_request: draft.requestId, p_title: draft.title, p_expected_cost: expectedCost, p_draft: draft },
     });

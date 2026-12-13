@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cinemaAvailableFor, cinemaDraft, customerVideoDownload } from "../lib/commercial-video.mjs";
+import { cinemaAvailableFor, cinemaDraft, customerVideoDownload, isCommercialAdmin } from "../lib/commercial-video.mjs";
 
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const session = { userId: id(1), key: "publishable-key", token: "user-session" };
@@ -33,6 +33,27 @@ test("customer draft matches the worker contract and drops caller-supplied tenan
   assert.equal(cinemaDraft({ ...draft, expectedCost: 0 }), null);
   assert.equal(cinemaDraft({ ...draft, dialogue: draft.dialogue.map(line => ({ ...line, speaker: 0 })) }), null);
   assert.equal(cinemaDraft({ ...draft, characters: draft.characters.map(c => ({ ...c, voice: "adult_female" })) }), null);
+});
+
+test("storyboard retains explicit stage ownership and supports 18, 30 and 60 seconds", () => {
+  const scene = seconds => ({ seconds, prompt: "La pareja conversa en la sala.", cast: [0], dialogue: [] });
+  for (const lengths of [[10, 8], [10, 10, 10], [10, 10, 10, 10, 10, 10]]) {
+    const scenes = lengths.map(scene);
+    scenes[0].dialogue = [{ speaker: 1, text: "Bueno, mamá, nos vemos." }];
+    const result = cinemaDraft({ ...draft, durationSeconds: 3, scenes });
+    assert.equal(result.draft.durationSeconds, lengths.reduce((sum, n) => sum+n,0));
+    assert.equal(result.draft.scenes[0].dialogue[0].speaker, 1);
+    assert.deepEqual(result.draft.scenes[0].cast, [0]);
+    assert.deepEqual(result.draft.scenes[1].dialogue, []);
+  }
+  assert.equal(cinemaDraft({ ...draft, scenes: Array.from({ length: 6 }, () => scene(11)) }), null);
+  assert.equal(cinemaDraft({ ...draft, scenes: [{ ...scene(10), dialogue: [{ speaker: 2, text: "Voz desconocida" }] }] }), null);
+});
+
+test("global provider costs require an explicit administrator identity", () => {
+  assert.equal(isCommercialAdmin(id(1), ""), false);
+  assert.equal(isCommercialAdmin(id(1), id(2)), false);
+  assert.equal(isCommercialAdmin(id(1), `${id(2)}, ${id(1)}`), true);
 });
 
 test("only a ready job under the session owner's path is eligible for a download signature", async () => {

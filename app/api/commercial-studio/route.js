@@ -1,6 +1,6 @@
 import {NextResponse} from "next/server";
 import {PROJECT_URL} from "../../../lib/commercial-auth.mjs";
-import {cinemaAvailableFor,commercialVideoSession} from "../../../lib/commercial-video.mjs";
+import {cinemaAvailableFor,commercialVideoSession,isCommercialAdmin} from "../../../lib/commercial-video.mjs";
 import {workerConfig} from "../../../lib/commercial-worker.mjs";
 import {paddleConfig,adminDb} from "../../../lib/paddle-sandbox.mjs";
 export const runtime="nodejs";
@@ -26,6 +26,6 @@ export async function GET(req){
  const byOrder=new Map(statuses.map(s=>[s.order_id,s.refund_status]));
  sandboxOrders=sandboxOrders.map(o=>({...o,refund_status:byOrder.get(o.id)||"none"}));
  }
- return reply({wallet:wallets[0],packages,catalog,jobs,sandboxEnabled,sandboxOrders,cinemaAvailable:cinemaAvailableFor(workerConfig(),session.userId)});
+ return reply({wallet:wallets[0],packages,catalog,jobs,sandboxEnabled,sandboxOrders,cinemaAvailable:cinemaAvailableFor(workerConfig(),session.userId),storyboardEnabled:process.env.VMV_COMMERCIAL_CINEMA_STORY_ENABLED==="true",isAdmin:isCommercialAdmin(session.userId)});
  }catch{return reply({error:"No pudimos cargar el saldo y el catálogo. Inténtalo nuevamente."},503);}
 }
