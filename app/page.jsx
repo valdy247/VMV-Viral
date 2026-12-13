@@ -31,7 +31,7 @@ const [librarySession,SetLibrarySession]=useState(false),[libraryChecking,SetLib
  async function logoutLibrary(){const request=++workspaceRequest.current;WB(true);try{const r=await fetch("/api/videos/session",{method:"DELETE",cache:"no-store"});if(!r.ok)throw Error("No se pudo cerrar la sesión.");if(request!==workspaceRequest.current)return;SetLibrarySession(false);W(null);T("");SetPlayingVideo("");WE("");}catch(e){if(request===workspaceRequest.current)WE(e.message)}finally{if(request===workspaceRequest.current)WB(false)}}
  const languageName=c=>{try{return new Intl.DisplayNames(["es"],{type:"language"}).of(c)}catch{return c}};
 useEffect(()=>{const p=new URLSearchParams(window.location.search);if(p.has("youtube"))Tab("youtube");else if(p.has("library"))Tab("library");},[]);
-useEffect(()=>{SetPlayingVideo("");if(tab==="library")void loadWorkspace("library",true);return()=>{workspaceRequest.current++;};},[tab]);
+useEffect(()=>{SetPlayingVideo("");WB(false);SetLibraryChecking(false);WE("");if(tab==="library")void loadWorkspace("library",true);return()=>{workspaceRequest.current++;};},[tab]);
 const languages=[...new Set(voices.flatMap(v=>v.languages||[]))].sort((a,b)=>languageName(a).localeCompare(languageName(b),"es"));
 const popular=["es","en","pt","fr","de","it","zh","ja","ar","hi"]; const availablePopular=popular.filter(c=>languages.includes(c));
 const matches=v=>(v.name.toLowerCase().includes(query.toLowerCase())||v.id.toLowerCase().includes(query.toLowerCase()))&&(lang==="all"||(lang==="unknown"?!(v.languages||[]).length:(v.languages||[]).includes(lang)));
