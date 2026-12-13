@@ -11,7 +11,7 @@ function Reel({video,active,near,muted,setMuted,onUse,register,index,count}){
  <div className="vmv-reel-top"><span>{index+1} / {count}</span><button onClick={()=>setMuted(!muted)} aria-label={muted?"Activar sonido":"Silenciar"}>{muted?"Sonido apagado":"Sonido activo"}</button></div>
  {active&&blocked&&<button className="vmv-play" onClick={()=>ref.current?.play().then(()=>Block(false)).catch(()=>Block(true))}>▶ Reproducir</button>}
  {active&&error&&<div className="vmv-play">No se pudo reproducir este video.</div>}
- <div className="vmv-reel-bottom"><small>{video.voiceModel==="piper-preview"?"PRUEBA DE VOZ":video.category||"VMV CINEMA"}</small><h2>{video.topic}</h2><button className="vmv-use" onClick={()=>onUse(video)}>Usar video</button><p>Desliza hacia arriba para ver otro</p></div>
+ <div className="vmv-reel-bottom"><small>{video.voiceModel==="piper-preview"?"PRUEBA DE VOZ":video.category||"VMV CINEMA"}</small><h2>{video.topic}</h2><button className="vmv-use" onClick={()=>onUse(video)}>Usar video</button></div>
  </article>;
 }
 function UseVideo({video,onClose,onRefresh}){
@@ -27,22 +27,50 @@ function UseVideo({video,onClose,onRefresh}){
  {message&&<p role="status" className="vmv-message">{message}</p>}
  </section></div>;
 }
-export default function VideoFeed({token,setToken}){
+export default function VideoFeed({token,setToken,onExit}){
  const [videos,Videos]=useState([]),[offset,Offset]=useState(null),[active,Active]=useState(""),[muted,Muted]=useState(true),[selected,Selected]=useState(null),[session,Session]=useState("checking"),[loading,Loading]=useState(false),[error,ErrorText]=useState("");
  const root=useRef(null),nodes=useRef(new Map()),observer=useRef(null),pending=useRef(false),mounted=useRef(true);
+ useEffect(()=>{const body=document.body,html=document.documentElement,oldBody=body.style.overflow,oldHtml=html.style.overflow;body.style.overflow="hidden";html.style.overflow="hidden";return()=>{body.style.overflow=oldBody;html.style.overflow=oldHtml}},[]);
  const load=useCallback(async(next=0,append=false)=>{if(pending.current)return;pending.current=true;Loading(true);ErrorText("");try{const r=await fetch(endpoint+"?offset="+next,{cache:"no-store"});if(r.status===401){Session("login");return}const d=await r.json();if(!r.ok)throw Error(d.error||"No se pudo cargar el Feed");if(!mounted.current)return;Session("ready");Videos(old=>{const all=append?[...old,...d.videos]:d.videos;return [...new Map(all.map(v=>[v.id,v])).values()]});Offset(d.nextOffset);if(!append)Active(d.videos[0]?.id||"");}catch(e){ErrorText(e.message)}finally{pending.current=false;Loading(false)}},[]);
  useEffect(()=>{mounted.current=true;void load();return()=>{mounted.current=false}},[load]);
  const login=async e=>{e.preventDefault();Loading(true);ErrorText("");try{const r=await fetch("/api/videos/session",{method:"POST",headers:{authorization:"Bearer "+token},cache:"no-store"});if(!r.ok)throw Error("Token privado incorrecto.");await load();}catch(e){ErrorText(e.message)}finally{Loading(false)}};
  const refresh=useCallback(()=>{if(root.current)root.current.scrollTop=0;void load(0)},[load]);
  useEffect(()=>{if(session!=="ready"||!root.current)return;const ratios=new Map();const o=new IntersectionObserver(entries=>{for(const e of entries)ratios.set(e.target.dataset.id,e.intersectionRatio);const top=[...ratios.entries()].sort((a,b)=>b[1]-a[1])[0];if(top?.[1]>=.55)Active(top[0]);},{root:root.current,threshold:[0,.25,.55,.75,1]});observer.current=o;nodes.current.forEach(n=>o.observe(n));return()=>{o.disconnect();observer.current=null}},[session,videos.length]);
  const idx=videos.findIndex(v=>v.id===active);
- useEffect(()=>{if(idx>=videos.length-3&&idx>=0&&offset!==null&&!loading)void load(offset,true)},[idx,offset,videos.length,loading,load]);
+ useEffect(()=>{if(idx>=videos.length-3&&idx>=0&&offset!==null&&!loading&&!error)void load(offset,true)},[idx,offset,videos.length,loading,error,load]);
  return <section className="vmv-feed"><style>{`
  .vmv-feed{max-width:500px;margin:0 auto;color:#fff;background:#15131e;border-radius:22px;overflow:hidden;border:2px solid #201d30}
  .vmv-feed-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:#15131e;color:#fff}.vmv-feed-head h1{font-size:21px;margin:0;letter-spacing:-.6px}.vmv-feed-head button,.vmv-reel-top button,.vmv-sheet header button,.vmv-back{border:0;background:#ffffff16;color:inherit;border-radius:10px;padding:8px 11px;font-weight:650}
  .vmv-reels{height:min(76dvh,800px);overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none;background:#08070c}.vmv-reels::-webkit-scrollbar{display:none}.vmv-reel{position:relative;isolation:isolate;height:100%;min-height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:grid;place-items:center;overflow:hidden;background:#09090d}.vmv-reel video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.vmv-reel-gradient{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#0007 0%,transparent 18%,transparent 60%,#000d 100%)}.vmv-reel-top{position:absolute;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;font-size:12px}.vmv-reel-bottom{position:absolute;bottom:0;left:0;right:0;padding:20px;text-shadow:0 2px 9px #000}.vmv-reel-bottom h2{font-size:19px;line-height:1.22;margin:7px 0 13px}.vmv-reel-bottom small{font-size:10px;font-weight:800;letter-spacing:1.5px}.vmv-use{display:block;width:100%;border:0;border-radius:14px;background:#fff;color:#191522;padding:14px 16px;font-weight:800;text-decoration:none;text-align:center}.vmv-reel-bottom p{font-size:11px;opacity:.7;text-align:center;margin:10px 0 0}.vmv-play{z-index:2;border:0;background:#000a;color:#fff;border-radius:25px;padding:16px}.vmv-feed-status{padding:24px}.vmv-feed-status input{width:100%;margin:10px 0}.vmv-sheet-wrap{position:fixed;inset:0;background:#0009;z-index:2000;display:flex;align-items:flex-end;justify-content:center}.vmv-sheet{width:min(100%,510px);background:#211e2c;color:#fff;max-height:92dvh;overflow:auto;padding:20px 20px max(22px,env(safe-area-inset-bottom));border-radius:25px 25px 0 0;box-shadow:0 -16px 45px #0005}.vmv-sheet header{display:flex;justify-content:space-between;align-items:center}.vmv-sheet h2{margin:0;font-size:22px}.vmv-sheet-title{color:#c9c3d8;font-size:14px}.vmv-sheet p,.vmv-sheet small{line-height:1.5}.vmv-action{display:block;width:100%;background:#373142;color:#fff;text-align:left;text-decoration:none;border:1px solid #50495e;border-radius:13px;margin:10px 0;padding:14px;font-weight:700}.vmv-action small{display:block;font-weight:400;color:#cec6dd;margin-top:5px}.vmv-sheet button:disabled{opacity:.5;cursor:not-allowed}.vmv-lines{display:grid;gap:12px;max-height:40dvh;overflow:auto;padding:6px 0}.vmv-lines label{font-weight:700;font-size:13px}.vmv-lines textarea{display:block;width:100%;padding:10px;border:1px solid #554e64;border-radius:10px;margin-top:5px;background:#15131e;color:white;font:inherit;resize:vertical}.vmv-voice{display:flex;align-items:flex-start;gap:10px;padding:12px 0;font-size:14px}.vmv-message{background:#393145;padding:12px;border-radius:12px}.vmv-feed-more{display:block;margin:10px auto;background:#fff;border:0;border-radius:12px;padding:10px 18px}.vmv-sheet .vmv-use{margin:12px 0}
  @media(max-width:600px){.vmv-feed{border-radius:16px}.vmv-reels{height:72dvh}.vmv-reel-bottom{padding:16px}}
- `}</style><header className="vmv-feed-head"><h1>Feed</h1>{session==="ready"&&<button onClick={refresh} disabled={loading}>Actualizar</button>}</header>
+
+ /* Immersive feed: full viewport, independent from the studio shell. */
+ .vmv-feed,.vmv-feed *{box-sizing:border-box}
+ .vmv-feed{position:fixed;inset:0;width:100%;max-width:none;height:100vh;height:100dvh;margin:0;border:0;border-radius:0;background:#08070c;isolation:isolate;color:#fff;z-index:100}
+ .vmv-feed button,.vmv-feed input,.vmv-feed textarea{font:inherit}
+ .vmv-feed button{cursor:pointer}
+ .vmv-feed button:focus-visible,.vmv-feed a:focus-visible{outline:2px solid #fff;outline-offset:4px}
+ .vmv-feed-head{position:absolute;z-index:4;top:0;left:0;right:0;height:calc(56px + env(safe-area-inset-top,0px));padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:linear-gradient(180deg,#0009,transparent);pointer-events:none}
+ .vmv-feed-head h1{font-size:20px;position:absolute;left:50%;transform:translateX(-50%);text-shadow:0 2px 12px #000}
+ .vmv-feed-head button{pointer-events:auto;background:#0006;backdrop-filter:blur(12px);border:1px solid #ffffff26;color:#fff;min-height:40px}
+ .vmv-feed-head .vmv-exit{font-size:24px;width:44px;padding:2px 10px}
+ .vmv-reels{position:absolute;inset:0;width:100%;height:100%;height:100dvh;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ .vmv-reel{height:100%;min-height:100%;width:100%;border-radius:0}
+ .vmv-reel video{object-fit:contain}
+ .vmv-reel-gradient{background:linear-gradient(180deg,#0007 0%,transparent 17%,transparent 68%,#000c 100%)}
+ .vmv-reel-top{top:calc(65px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));text-shadow:0 1px 6px #000;pointer-events:none}
+ .vmv-reel-top button{pointer-events:auto;min-height:40px;background:#0006;backdrop-filter:blur(12px)}
+ .vmv-reel-bottom{padding:16px max(20px,env(safe-area-inset-right,0px)) calc(22px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));max-width:540px;margin:auto;pointer-events:none}
+ .vmv-reel-bottom h2{font-size:18px;margin:5px 0 12px;line-height:1.25}
+ .vmv-reel-bottom .vmv-use{pointer-events:auto;width:auto;min-width:135px;display:inline-block;padding:12px 22px;border-radius:24px;background:#fff;color:#191522;box-shadow:0 3px 18px #0003;font-size:14px}
+ .vmv-feed-status{position:relative;z-index:5;margin:calc(76px + env(safe-area-inset-top,0px)) auto 0;max-width:440px;padding:24px;color:#fff}
+ .vmv-feed-status .field{width:100%;border:1px solid #666;background:#1d1b26;color:#fff;padding:14px;border-radius:12px}
+ .vmv-feed-more{position:absolute;z-index:4;bottom:calc(92px + env(safe-area-inset-bottom,0px));right:16px;background:#0008;color:#fff;border:1px solid #ffffff50}
+ .vmv-feed-status .vmv-feed-more{position:static}
+ .vmv-reels .vmv-feed-status{position:relative}
+ @media(max-width:600px) and (orientation:portrait){.vmv-reel video{object-fit:cover}}
+ @media(min-width:601px){.vmv-reel-top{left:max(24px,calc(50% - 260px));right:max(24px,calc(50% - 260px))}.vmv-feed-head h1{font-size:22px}}
+ `}</style><header className="vmv-feed-head"><button className="vmv-exit" onClick={onExit} aria-label="Volver a biblioteca">←</button><h1>Feed</h1>{session==="ready"&&<button onClick={refresh} disabled={loading}>Actualizar</button>}</header>
  {session==="checking"&&<div className="vmv-feed-status">Cargando videos privados…</div>}
  {session==="login"&&<form className="vmv-feed-status" onSubmit={login}><p>Accede con la misma sesión de Biblioteca.</p><input className="field" type="password" autoComplete="current-password" aria-label="Token privado" placeholder="Token privado" value={token} onChange={e=>setToken(e.target.value)}/><button className="vmv-use" disabled={loading||!token}>Entrar</button></form>}
  {error&&<div className="vmv-feed-status" role="alert">{error}<button className="vmv-feed-more" onClick={()=>load()}>Reintentar</button></div>}
