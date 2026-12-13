@@ -1,5 +1,6 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
+import CinemaForm from "./CinemaForm.jsx";
 const endpoint="/api/commercial-auth";
 const linkStyle={background:"transparent",border:0,textDecoration:"underline",font:"inherit",color:"#211d32",cursor:"pointer",padding:0};
 const secondary={...linkStyle,textDecoration:"none",border:"1px solid #d8d2df",borderRadius:14,padding:"12px 16px",fontWeight:700};
@@ -12,6 +13,9 @@ const tileStyle={...boxStyle,boxShadow:"3px 3px 0 #211d32"};
 function Dashboard({user,verified,busy,onLogout}){
  const [tab,T]=useState("home"),[drafts,D]=useState(null),[title,Title]=useState(""),[idea,Idea]=useState(""),[working,W]=useState(false),[notice,N]=useState(""),[failed,F]=useState(false);
  const [studio,Studio]=useState(null),[studioError,StudioError]=useState(false);
+ const cinemaRequest=useRef(null);
+ const cinema=studio?.cinemaAvailable&&studio.catalog.find(style=>style.code==="cinema-dialogue"&&style.generation_enabled);
+ const hasPendingVideo=studio?.jobs.some(job=>job.state==="reserved");
  async function readStudio(){StudioError(false);try{const r=await fetch(studioEndpoint,{cache:"no-store"});const d=await r.json();if(!r.ok||!d.wallet||!Array.isArray(d.catalog)||!Array.isArray(d.packages)||!Array.isArray(d.jobs))throw Error("studio_unavailable");Studio(d);}catch{Studio(null);StudioError(true);}}
  const [checkoutBusy,CheckoutBusy]=useState(false),[checkoutError,CheckoutError]=useState("");
  const [membership,Membership]=useState(null),[membershipError,MembershipError]=useState(false),[portalBusy,PortalBusy]=useState(false);
@@ -40,6 +44,7 @@ function Dashboard({user,verified,busy,onLogout}){
   catch(e){D(null);N(e.message);F(true);return false;}
  }
  useEffect(()=>{if(new URLSearchParams(window.location.search).get("tab")==="account")T("account");readDrafts();readStudio();},[]);
+ useEffect(()=>{if(!hasPendingVideo)return;const timer=setInterval(readStudio,10000);return()=>clearInterval(timer);},[hasPendingVideo]);
  function navigate(t){T(t);N("");F(false);readStudio();if(t==="videos"||t==="home")readDrafts();}
  async function change(payload){
   W(true);N("");F(false);
@@ -61,7 +66,8 @@ function Dashboard({user,verified,busy,onLogout}){
  </>}
  {tab==="videos"&&<>
  <div className="eyebrow">Biblioteca personal</div><h2>Mis videos</h2><p>Tu biblioteca personal de videos y borradores.</p>
- {studio&&<div style={{...boxStyle,marginBottom:18}}><h3>Videos producidos</h3>{studio.jobs.length===0?<p>Aún no has generado videos.</p>:studio.jobs.map(j=><div key={j.id} style={{padding:"12px 0",borderBottom:"1px solid #ddd5e3"}}><strong>{j.title}</strong><p>{j.state==="ready"?"Listo":j.state==="failed"?"No completado":"En preparación"} · {j.credit_cost} créditos</p></div>)}</div>}
+ {studio&&<div style={{...boxStyle,marginBottom:18}}><h3>Videos producidos</h3>{studio.jobs.length===0?<p>Aún no has generado videos.</p>:studio.jobs.map(j=><div key={j.id} style={{padding:"12px 0",borderBottom:"1px solid #ddd5e3"}}><strong>{j.title}</strong><p>{j.state==="ready"?"Listo":j.state==="failed"?"No completado · créditos devueltos":"En preparación"} · {j.credit_cost} créditos</p>{j.state==="ready"&&<a style={linkStyle} href={`/api/commercial-video?id=${j.id}`}>Descargar MP4</a>}</div>)}</div>}
+ {studioError&&<button type="button" style={secondary} onClick={readStudio}>Actualizar videos</button>}
  <button type="button" className="cta" onClick={()=>navigate("create")}>Nuevo borrador</button>
  <div style={{display:"grid",gap:12,marginTop:20}}>
  {drafts===null?<p role="status">{failed?"No se pudo cargar la biblioteca.":"Cargando tus borradores…"}</p>:drafts.length===0?<div style={{...boxStyle,textAlign:"center",padding:"28px 14px"}}><h3>Aún no tienes borradores</h3><p>Tu primera idea aparecerá aquí.</p></div>:drafts.map(d=><article key={d.id} style={tileStyle}><div className="eyebrow">Borrador</div><h3 style={{overflowWrap:"anywhere"}}>{d.title}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{d.idea}</p><small>{new Date(d.created_at).toLocaleDateString("es-US")}</small><div style={{marginTop:12}}><button type="button" style={linkStyle} disabled={working} onClick={()=>{if(window.confirm("¿Eliminar este borrador?"))change({action:"delete",id:d.id});}}>Eliminar borrador</button></div></article>)}
@@ -70,7 +76,8 @@ function Dashboard({user,verified,busy,onLogout}){
  </>}
  {tab==="create"&&<>
  <div className="eyebrow">Crea a tu ritmo</div><h2>Nuevo video</h2><p>Describe lo que quieres crear. Guarda el concepto sin consumir créditos.</p>
- {studio&&<div style={{...boxStyle,marginBottom:16,background:"#f0e9ff"}}><h3>Estilos de producción</h3>{studio.catalog.map(c=><div key={c.code} style={{marginTop:12}}><strong>{c.label}</strong><p>{c.duration_seconds} segundos · {c.credit_cost} créditos</p><small>{c.generation_enabled?"Pendiente de conexión al motor":"Próximamente"}</small></div>)}</div>}
+ {studio&&<div style={{...boxStyle,marginBottom:16,background:"#f0e9ff"}}><h3>Estilos de producción</h3>{studio.catalog.map(c=><div key={c.code} style={{marginTop:12}}><strong>{c.label}</strong><p>{c.duration_seconds} segundos · {c.credit_cost} créditos</p><small>{c.code===cinema?.code?"Disponible para tu cuenta":"Próximamente"}</small></div>)}</div>}
+ {cinema&&<div style={{...boxStyle,marginBottom:16}}>{hasPendingVideo?<p>Tienes un video en preparación. Consulta su progreso en Mis videos.</p>:<CinemaForm cost={cinema.credit_cost} balance={studio.wallet.available} request={cinemaRequest} onQueued={()=>{navigate("videos");N("Video en preparación.");}}/>}</div>}
  <form className="help-form" onSubmit={e=>{e.preventDefault();change({action:"create",title,idea});}}>
  <label>Título<input required maxLength={100} value={title} onChange={e=>Title(e.target.value)} placeholder="Ej. Un reto de matemáticas"/></label>
  <label>Tu idea<textarea required rows={5} maxLength={1000} value={idea} onChange={e=>Idea(e.target.value)} placeholder="¿Qué quieres que suceda en el video?"/></label>
