@@ -10,3 +10,6 @@
 - Separate Render free preview vmv-viral-queue-preview; health-only mode until credentials and controlled integration checks are complete.
 - Vercel preview branch uses independent VMV_COMMERCIAL_WORKER_DB_KEY, VMV_WORKER_TOKEN, and VMV_COMMERCIAL_WORKER_ENABLED. Keep the Supabase secret on Vercel only. The Render worker gets the matching worker token and a Vercel protection bypass, never a database key.
 - Render remains polling-disabled while configuring credentials. Public catalog and credit grants remain disabled. No production deployment or paid service is authorized by this test.
+
+## Cinema paid-stage broker (disabled)
+The worker endpoint recognizes only five paid stages, with a duration of 8–12 seconds for the video stage. It never accepts a price, arbitrary provider URL, or generic SQL/RPC call. `VMV_COMMERCIAL_CINEMA_ENABLED` must be explicitly true before any stage request is forwarded to the database. The database checks the active account, exact reservation, current lease, stage order, immutable budget and cumulative allowance. The flag is not configured or enabled. The active queue still handles only stickman-15; Cinema dispatch, private reference signing, server-side budget attachment, paid execution and real provider cost validation are separate unfinished gates.
