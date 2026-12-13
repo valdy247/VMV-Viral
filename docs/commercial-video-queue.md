@@ -5,3 +5,8 @@
 - Successful settlement requires a matching storage object; failure releases credits; repeated identical settlement is idempotent. Expiry is an explicit service RPC, not yet a scheduled process.
 - Tested in a rolled-back database transaction: disabled catalog, wrong price, repeat request, changed draft, reservation accounting, exclusive active claim, missing media rejection, wrong lease rejection, repeated release, expired lease reclaim and final attempt expiry with credit return. The original account, wallet and catalog were restored. RLS and service-only privileges verified.
 - Pending: a dedicated worker and admission API, semantic validation and quote approval, real MP4 upload and success capture, continuous expiry polling, concurrency and restart integration tests, orphan cleanup, per-account limits and least-privilege worker access. Catalog remains disabled; no actual credits granted.
+
+## Worker preview configuration
+- Separate Render free preview vmv-viral-queue-preview; health-only mode until credentials and controlled integration checks are complete.
+- Vercel preview branch uses independent VMV_COMMERCIAL_WORKER_DB_KEY, VMV_WORKER_TOKEN, and VMV_COMMERCIAL_WORKER_ENABLED. Keep the Supabase secret on Vercel only. The Render worker gets the matching worker token and a Vercel protection bypass, never a database key.
+- Render remains polling-disabled while configuring credentials. Public catalog and credit grants remain disabled. No production deployment or paid service is authorized by this test.
