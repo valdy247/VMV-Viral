@@ -1,8 +1,7 @@
-// Display-only tags: publication receipts come from the private Muse MCP.
-export default function PublicationLabels({publications}){
- const data=publications;
+// Display-only tags, distinguishing exact post receipts from historical theme matches.
+export default function PublicationLabels({publications:data}){
  if(!data?.available)return <span style={{fontSize:12,color:"#888"}}>Publicación: estado no disponible</span>;
  return <div aria-label="Estado de publicación" style={{display:"flex",flexWrap:"wrap",gap:6,margin:"7px 0"}}>
- {["facebook","instagram"].map(network=>{const p=data[network],published=p?.status==="reported_published",name=network==="facebook"?"Facebook":"Instagram";return <span key={network} title={published?"Registrado por Muse"+(p.reported_at?" · "+new Date(p.reported_at).toLocaleString("es"):""):"Sin confirmación de publicación; puede haberse publicado fuera de Muse"} style={{display:"inline-flex",alignItems:"center",gap:4,padding:"5px 9px",borderRadius:20,fontSize:11,fontWeight:700,background:published?"#e0f3e9":"#eeeeef",color:published?"#16633c":"#56545b",textShadow:"none",letterSpacing:0}}>{published?"✓ ":""}{name}: {published?"Publicado":"Sin registro"}</span>})}
+ {["facebook","instagram"].map(network=>{const p=data[network],status=p?.status,exact=status==="reported_published",historical=status==="historical_topic_published",related=status==="related_published_topic",possible=status==="possible_match",hold=historical||related||possible,name=network==="facebook"?"Facebook":"Instagram";const label=exact?"Publicado":historical?"Tema publicado · versión elegida":related?"Tema ya publicado":possible?"Verificar antes de publicar":status==="unavailable"?"No disponible":"Sin registro";return <span key={network} title={exact?"Publicación registrada"+(p.reported_at?" · "+new Date(p.reported_at).toLocaleString("es"):""):hold?"Cruce histórico de temas. Archivo exacto sin verificar; evitar duplicados.":"Sin confirmación de publicación"} style={{display:"inline-flex",alignItems:"center",gap:4,padding:"5px 9px",borderRadius:20,fontSize:11,fontWeight:700,background:exact?"#e0f3e9":hold?"#f9ecd2":"#eeeeef",color:exact?"#16633c":hold?"#855812":"#56545b",textShadow:"none",letterSpacing:0}}>{exact?"✓ ":""}{name}: {label}</span>})}
  </div>;
 }
