@@ -1,5 +1,6 @@
 "use client";
 import {useState,useEffect,useRef,useCallback} from "react";
+import PublicationLabels from "./PublicationLabels";
 const endpoint="/api/videos/feed";
 const playable=v=>{try{const u=new URL(v.videoUrl);u.searchParams.set("preview","1");return u.toString()}catch{return ""}};
 function Reel({video,active,near,muted,setMuted,onUse,register,index,count}){
@@ -11,7 +12,7 @@ function Reel({video,active,near,muted,setMuted,onUse,register,index,count}){
  <div className="vmv-reel-top"><span>{index+1} / {count}</span><button onClick={()=>setMuted(!muted)} aria-label={muted?"Activar sonido":"Silenciar"}>{muted?"Sonido apagado":"Sonido activo"}</button></div>
  {active&&blocked&&<button className="vmv-play" onClick={()=>ref.current?.play().then(()=>Block(false)).catch(()=>Block(true))}>▶ Reproducir</button>}
  {active&&error&&<div className="vmv-play">No se pudo reproducir este video.</div>}
- <div className="vmv-reel-bottom"><small>{video.voiceModel==="piper-preview"?"PRUEBA DE VOZ":video.category||"VMV CINEMA"}</small><h2>{video.topic}</h2><button className="vmv-use" onClick={()=>onUse(video)}>Usar video</button></div>
+ <div className="vmv-reel-bottom"><small>{video.voiceModel==="piper-preview"?"PRUEBA DE VOZ":video.category||"VMV CINEMA"}</small><h2>{video.topic}</h2><PublicationLabels publications={video.publications}/><button className="vmv-use" onClick={()=>onUse(video)}>Usar video</button></div>
  </article>;
 }
 function UseVideo({video,onClose,onRefresh}){
