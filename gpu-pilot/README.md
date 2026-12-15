@@ -1,0 +1,5 @@
+# VMV 3D GPU pilot
+Fixed 15-second, 720x1280, 24fps toilet cutaway animation; procedural geometry, water, camera orbit and tunnel POV. No external media-generation API. This is a port of the local VTK prototype, not an arbitrary-code renderer.
+Runpod Serverless Queue endpoint: repository valdy247/VMV-Viral, branch lab/vmv-3d-gpu-pilot, Dockerfile path gpu-pilot/Dockerfile, repository root build context. Prefer RTX 4090, active workers 0, maximum workers 1, idle timeout 5 seconds, execution timeout 120 seconds. No network volume needed. Only explicit owner requests should submit jobs.
+The worker rejects software OpenGL or non-NVIDIA rendering. NVENC is probed; CPU video encoding may be used if unavailable, but never CPU rendering. JSON result reports render, total and worker seconds plus the verified MP4. Actual Runpod queue and cold-start time are separate.
+This is an isolated pilot. No publishing, automatic retries, production worker changes or gallery import. A GPU execution and visual review are required before production release.
