@@ -5,14 +5,19 @@ const headers={"Cache-Control":"no-store"};
 const json=(data,status=200)=>Response.json(data,{status,headers});
 const validId=id=>typeof id==="string"&&/^[a-zA-Z0-9_-]{1,150}$/.test(id);
 function configuration(){
- const endpoint=process.env.VMV_RUNPOD_ENDPOINT_ID;
- const key=process.env.VMV_RUNPOD_API_KEY;
+ const endpoint=process.env.VMV_RUNPOD_ENDPOINT_ID?.trim();
+ const key=process.env.VMV_RUNPOD_API_KEY?.trim();
  return validId(endpoint)&&key?{base:"https://api.runpod.ai/v2/"+endpoint,key}:null;
 }
 async function call(cfg,path,method="GET",body){
  const r=await fetch(cfg.base+path,{method,headers:{authorization:"Bearer "+cfg.key,"content-type":"application/json"},body:body?JSON.stringify(body):undefined,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000)});
- if(!r.ok)throw Error("RunPod HTTP "+r.status);
+ if(!r.ok){const e=Error("RunPod HTTP "+r.status);e.upstreamStatus=r.status;throw e;}
  return await r.json();
+}
+function diagnostic(e){
+ const status=e.upstreamStatus??null;
+ const explanation=status===401||status===403?"La API Key fue rechazada o no tiene permisos.":status===404?"RunPod no encuentra el endpoint o no está disponible para esta clave.":status===400||status===422?"RunPod rechazó los parámetros de la solicitud.":status===429?"RunPod está limitando las solicitudes.":status!==null?"RunPod devolvió un error HTTP.":"No se recibió una respuesta válida de RunPod.";
+ return {upstreamStatus:status,explanation};
 }
 export async function POST(req){
  if(!validLibrarySession(req))return json({error:"Sesión privada requerida."},401);
@@ -24,11 +29,16 @@ export async function POST(req){
   const d=await call(cfg,"/run","POST",{input:{preset:"toilet"},policy:{executionTimeout:120000,ttl:600000}});
   if(!validId(d.id))throw Error("Respuesta de RunPod inválida");
   return json({id:d.id,status:d.status||"IN_QUEUE"});
- }catch{return json({error:"No se pudo confirmar el envío. Revisa Jobs en RunPod antes de repetir; no se reintentó automáticamente."},502)}
+ }catch(e){const d=diagnostic(e);console.warn("GPU pilot submit failed",d.upstreamStatus??"transport");return json({error:`No se pudo confirmar el envío. ${d.upstreamStatus?`HTTP ${d.upstreamStatus}. `:""}${d.explanation} Revisa Jobs en RunPod antes de repetir; no se reintentó automáticamente.`,...d},502)}
 }
 export async function GET(req){
  if(!validLibrarySession(req))return json({error:"Sesión privada requerida."},401);
  const cfg=configuration(),p=new URL(req.url).searchParams,id=p.get("id");
+ if(p.get("health")==="1"){
+  if(!cfg)return json({configured:false,connected:false,error:"Falta configurar el endpoint o la clave."},503);
+  try{const h=await call(cfg,"/health");const counts=(o,keys)=>Object.fromEntries(keys.filter(k=>Number.isFinite(o?.[k])).map(k=>[k,o[k]]));return json({configured:true,connected:true,endpoint:process.env.VMV_RUNPOD_ENDPOINT_ID.trim(),jobs:counts(h.jobs,["completed","failed","inProgress","inQueue","retried"]),workers:counts(h.workers,["idle","running","ready","initializing","throttled","unhealthy"])})}
+  catch(e){return json({configured:true,connected:false,...diagnostic(e)},502)}
+ }
  if(!id)return json({configured:Boolean(cfg)});
  if(!cfg)return json({error:"El endpoint GPU aún no está configurado."},503);
  if(!validId(id))return json({error:"ID inválido."},400);
