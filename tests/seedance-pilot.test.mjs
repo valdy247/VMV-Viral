@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {MODEL,PRICE,validated,referenceSignature,validReference,gatewayOptions,safeResult,authorized,allowedOrigin,present} from "../lib/seedance-pilot.mjs";
+import {MODEL,PRICE,validated,referenceSignature,validReference,gatewayOptions,safeResult,authorized,allowedOrigin,present,ticketAuthorized,seedanceRequestHash} from "../lib/seedance-pilot.mjs";
 const id="abc12345-1234-4321-9876-123456789abc";
 test("fixed one-clip cost, model and settings; no model fallback or start retry",()=>{
  const o=gatewayOptions("Animate","https://vmv-viral.vercel.app/image",id);
@@ -24,4 +24,14 @@ test("reject cross-site mutation and never expose operation or private source",(
  const j=present({id,state:"ready",operation:{secret:true},video_url:"https://signed.example",reference_b64:"private"});
  assert.equal(j.operation,undefined);assert.equal(j.video_url,undefined);assert.equal(j.reference_b64,undefined);
  assert.deepEqual(safeResult({type:"url",url:"https://cdn.example/v.mp4",mediaType:"video/mp4"}),{video_url:"https://cdn.example/v.mp4"});assert.throws(()=>safeResult({type:"url",url:"http://cdn.example/v.mp4",mediaType:"video/mp4"}));
+});
+
+test("temporary ticket verifies one job and exact request; rejects other ids and missing ticket",async()=>{
+ const token="a".repeat(64),url="https://vmv-viral.vercel.app/api/videos/seedance",req=new Request(url,{headers:{"x-vmv-seedance-ticket":token}});
+ const args={id,prompt:"test",reference:"test"};
+ const lookup=async query=>{assert.ok(query.includes("job_id=eq."+id));assert.ok(query.includes("token_sha256=eq."));assert.ok(query.includes("expires_at=gt."));assert.ok(query.includes("request_sha256=eq."+seedanceRequestHash(args)));assert.ok(!query.includes(token));return [{job_id:id}]};
+ assert.equal(await ticketAuthorized(req,id,args,lookup),true);
+ assert.equal(await ticketAuthorized(req,null,null,lookup),false);
+ assert.equal(await ticketAuthorized(new Request(url),id,args,lookup),false);
+ assert.equal(await ticketAuthorized(req,"abc12345-1234-4321-9876-123456789abd",args,async()=>[]),false);
 });

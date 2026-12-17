@@ -1,14 +1,14 @@
 import {experimental_startVideo as startVideo,experimental_getVideoStatus as getVideoStatus} from "ai";
-import {MODEL,PRICE,UUID,authorized,allowedOrigin,configured,db,COLUMN_LIST,getJob,patchJob,present,validated,signedReference,gatewayOptions,json,safeResult} from "../../../../lib/seedance-pilot.mjs";
+import {MODEL,PRICE,UUID,authorized,allowedOrigin,configured,db,COLUMN_LIST,getJob,patchJob,present,validated,signedReference,gatewayOptions,json,safeResult,hasTicket,ticketAuthorized} from "../../../../lib/seedance-pilot.mjs";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
 export const maxDuration=60;
 const unavailable=()=>json({error:"Seedance no está configurado."},503);
 function auth(req){return authorized(req)&&allowedOrigin(req)}
 export async function GET(req){
- if(!auth(req))return json({error:"Acceso privado requerido."},401);
- if(!configured())return unavailable();
  const params=new URL(req.url).searchParams,id=params.get("id");
+ if(!allowedOrigin(req)||(!auth(req)&&!await ticketAuthorized(req,id)))return json({error:"Acceso privado requerido."},401);
+ if(!configured())return unavailable();
  try{
   if(!id){
    const rows=await db("/vmv_seedance_jobs?select="+COLUMN_LIST+"&state=neq.deleted&order=created_at.desc&limit=30");
@@ -35,9 +35,11 @@ export async function GET(req){
  }catch(e){console.error("seedance_status",e?.name);return json({error:"No se pudo consultar. No se inició otro trabajo."},502)}
 }
 export async function POST(req){
- if(!auth(req))return json({error:"Acceso privado requerido."},401);
+ const owner=auth(req);
+ if(!allowedOrigin(req)||(!owner&&!hasTicket(req)))return json({error:"Acceso privado requerido."},401);
  if(!configured())return unavailable();
  let args;try{args=validated(await req.json())}catch(e){return json({error:e.message},400)}
+ if(!owner&&!await ticketAuthorized(req,args.id,args))return json({error:"Acceso privado requerido."},401);
  let claim;try{claim=await db("/rpc/vmv_seedance_claim",{method:"POST",body:JSON.stringify({p_id:args.id,p_prompt:args.prompt})})}catch(e){console.error("seedance_claim",e?.name);return json({error:"No se pudo reservar. No se envió a Seedance."},503)}
  if(!claim.claimed){if(claim.job)return json({job:present(claim.job)});return json({error:claim.reason==="daily_limit"?"Límite de cinco pruebas al día alcanzado.":"Ya hay un trabajo activo o sin confirmar. Consulta el historial."},409)}
  try{await patchJob(args.id,{reference_b64:args.reference})}catch(e){await patchJob(args.id,{state:"failed",error:"No se pudo guardar la referencia; no se envió a Seedance.",reference_b64:null}).catch(()=>{});return json({error:"No se pudo preparar la referencia."},503)}
