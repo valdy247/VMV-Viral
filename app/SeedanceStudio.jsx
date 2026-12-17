@@ -36,7 +36,7 @@ export default function SeedanceStudio(){
  {ref&&<div className={css.reference}><img src={ref.data} alt="Imagen de referencia"/><span>{ref.name}</span></div>}
  <label className={css.label} htmlFor="seed-prompt">Describe la acción</label><textarea id="seed-prompt" value={prompt} rows={5} maxLength={2000} onChange={e=>{P(e.target.value);C(false);request.current=null}} disabled={sending}/>
  <div className={css.settings}><div><small>Modelo</small><b>1.0 Pro Fast</b></div><div><small>Duración</small><b>5 s</b></div><div><small>Formato</small><b>720p · 9:16</b></div></div>
- <p className={css.notice}>Estimado: US$0.103 por clip. Sin GPU alquilada ni voz nativa. Máximo cinco pruebas diarias. Descarga el resultado antes de que expire su enlace.</p>
+ <p className={css.notice}>Estimado: US$0.103 por clip. Sin GPU alquilada ni voz nativa. Descarga el resultado antes de que expire su enlace.</p>
  <label className={css.check}><input type="checkbox" checked={consent} onChange={e=>C(e.target.checked)} disabled={sending}/> Autorizo el costo de esta generación.</label>
  <button className={css.generate} disabled={!enabled||!ref||!consent||!prompt.trim()||sending||active} type="submit">{sending?"Enviando…":active?"Trabajo en curso o sin confirmar":"Generar video"}</button>
  </form>
