@@ -41,8 +41,18 @@ export async function POST(req){
  let claim;try{claim=await db("/rpc/vmv_seedance_claim",{method:"POST",body:JSON.stringify({p_id:args.id,p_prompt:args.prompt})})}catch(e){console.error("seedance_claim",e?.name);return json({error:"No se pudo reservar. No se envió a Seedance."},503)}
  if(!claim.claimed){if(claim.job)return json({job:present(claim.job)});return json({error:claim.reason==="daily_limit"?"Límite de cinco pruebas al día alcanzado.":"Ya hay un trabajo activo o sin confirmar. Consulta el historial."},409)}
  try{await patchJob(args.id,{reference_b64:args.reference})}catch(e){await patchJob(args.id,{state:"failed",error:"No se pudo guardar la referencia; no se envió a Seedance.",reference_b64:null}).catch(()=>{});return json({error:"No se pudo preparar la referencia."},503)}
+ const sourceUrl=signedReference(args.id);
  try{
-  const result=await startVideo({...gatewayOptions(args.prompt,signedReference(args.id),args.id),abortSignal:AbortSignal.timeout(25000)});
+  const ref=await fetch(sourceUrl,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});
+  if(!ref.ok||ref.headers.get("content-type")!=="image/jpeg"||!Buffer.from(await ref.arrayBuffer()).equals(Buffer.from(args.reference,"base64")))throw Error("reference_mismatch");
+  console.info("seedance_reference_verified",args.id);
+ }catch{
+  const message="No se pudo verificar el fotograma inicial. No se envió a Seedance ni se inició una generación.";
+  const j=await patchJob(args.id,{state:"failed",reference_b64:null,error:message}).catch(()=>null);
+  return j?json({job:present(j)},422):json({error:message},502);
+ }
+ try{
+  const result=await startVideo({...gatewayOptions(args.prompt,sourceUrl,args.id),abortSignal:AbortSignal.timeout(25000)});
   if(!result.operation)throw Error("missing_operation");
   const j=await patchJob(args.id,{operation:result.operation,state:"pending"});
   return json({job:present(j)},202);

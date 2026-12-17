@@ -4,6 +4,7 @@ import {MODEL,PRICE,validated,referenceSignature,validReference,gatewayOptions,s
 const id="abc12345-1234-4321-9876-123456789abc";
 test("fixed one-clip cost, model and settings; no model fallback or start retry",()=>{
  const o=gatewayOptions("Animate","https://vmv-viral.vercel.app/image",id);
+ assert.equal(o.prompt,"Animate");assert.deepEqual(o.frameImages,[{image:"https://vmv-viral.vercel.app/image",frameType:"first_frame"}]);assert.equal(typeof o.frameImages[0].image,"string");
  assert.equal(MODEL,"bytedance/seedance-v1.0-pro-fast");assert.equal(PRICE,.103);assert.equal(o.n,1);assert.equal(o.maxRetries,0);assert.equal(o.duration,5);assert.equal(o.aspectRatio,"9:16");assert.equal(o.resolution,"720x1280");assert.equal(o.headers["Idempotency-Key"],"vmv-seedance-"+id);
 });
 test("requires explicit consent, valid UUID, prompt and JPEG",()=>{
