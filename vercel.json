@@ -1,3 +1,10 @@
 {
-  "framework": "nextjs"
+  "framework":"nextjs",
+  "rewrites":[
+    {"source":"/mcp/audio","destination":"/api/dialogue-mcp/mcp"},
+    {"source":"/oauth/dialogue/:action","destination":"/api/dialogue-mcp/oauth/:action"},
+    {"source":"/.well-known/oauth-protected-resource/mcp/audio","destination":"/api/dialogue-mcp/metadata/resource"},
+    {"source":"/.well-known/oauth-protected-resource","destination":"/api/dialogue-mcp/metadata/resource"},
+    {"source":"/.well-known/oauth-authorization-server","destination":"/api/dialogue-mcp/metadata/server"}
+  ]
 }
