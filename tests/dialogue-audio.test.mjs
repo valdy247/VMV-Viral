@@ -13,7 +13,7 @@ function fake(){
  }};
  const service=createDialogueService({apiKey:()=>"test",schedule:fn=>pending.push(fn),probe:async()=>2,fetcher:async(url,opts)=>{
   if(url.endsWith("/voices"))return {ok:true,json:async()=>({voices:[{voice_id:"kIyh6OkdYnM02DNUILKo",name:"Agustin"}]})};
-  paid++;const body=JSON.parse(opts.body);assert.equal(body.model_id,"eleven_v3");assert.equal(body.inputs[0].text,dialogue[0].text);assert.notEqual(body.inputs[0].voice_id,body.inputs[1].voice_id);
+  paid++;const body=JSON.parse(opts.body);assert.equal(body.model_id,"eleven_v4");assert.equal(body.inputs[0].text,dialogue[0].text);assert.notEqual(body.inputs[0].voice_id,body.inputs[1].voice_id);
   return {ok:true,json:async()=>({audio_base64:Buffer.concat([Buffer.from("ID3"),Buffer.alloc(200)]).toString("base64"),voice_segments:body.inputs.map((v,i)=>({voice_id:v.voice_id,dialogue_input_index:i,start_time_seconds:i,end_time_seconds:i+1}))})};
  },storageFactory:async()=>({upload:async(key,bytes,opts)=>{calls.push(key);assert.equal(opts.upsert,false);assert.equal(opts.contentType,"audio/mpeg");return {};},createSignedUrl:async(key,seconds)=>{assert.equal(seconds,3600);assert.equal(key,"dialogue/"+id+".mp3");return {data:{signedUrl:"https://example.invalid/private.mp3"}};}})});
  return {service,ctx,pending,rows,calls,paid:()=>paid};
@@ -21,7 +21,7 @@ function fake(){
 test("estimate, voice aliases, validation and explicit confirmation do not incur a paid call",async()=>{
  const f=fake();const call=(n,a)=>f.service(n,a,f.ctx);
  assert.equal(dialogueToolDefinitions.length,5);
- assert.equal((await call("vmv_estimate_audio_cost",{dialogue})).estimatedUsd,.3);
+ assert.equal((await call("vmv_estimate_audio_cost",{dialogue})).estimatedUsd,.3);assert.equal((await call("vmv_estimate_audio_cost",{dialogue})).model,"eleven_v4");
  assert.equal((await call("vmv_list_voices",{})).aliases.leo,"kIyh6OkdYnM02DNUILKo");
  assert.ok((await call("vmv_generate_dialogue",{...request,confirmed:false})).error);
  assert.ok((await call("vmv_estimate_audio_cost",{dialogue:[dialogue[0],dialogue[0]]})).error);
@@ -35,7 +35,7 @@ test("one generation, duplicate prevention, conflict, persisted timestamps and s
  assert.equal(f.pending.length,1);f.pending[0]();
  for(let i=0;i<30&&f.rows.get(id).state==="working";i++)await new Promise(r=>setTimeout(r,5));
  const result=await call("vmv_get_audio",{id});
- assert.equal(result.state,"ready");assert.equal(result.durationSeconds,2);assert.equal(result.segments.length,2);assert.equal(result.audioUrl,"https://example.invalid/private.mp3");assert.equal(f.paid(),1);
+ assert.equal(result.state,"ready");assert.equal(result.model,"eleven_v4");assert.equal(result.durationSeconds,2);assert.equal(result.segments.length,2);assert.equal(result.audioUrl,"https://example.invalid/private.mp3");assert.equal(f.paid(),1);
  assert.equal((await call("vmv_list_audios",{})).audios.length,1);
  assert.deepEqual(f.calls,["dialogue/"+id+".mp3"]);
 });
