@@ -6,7 +6,7 @@ export const runtime="nodejs",dynamic="force-dynamic",maxDuration=300;
 const reply=(x,status=200)=>Response.json(x,{status,headers:{"Cache-Control":"no-store"}});
 const owner=req=>checkAccessToken(req)&&req.headers.get("sec-fetch-site")!=="cross-site";
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
-async function run(id){const until=Date.now()+100000;while(Date.now()<until){let r;try{r=await advance(id);}catch{return;}if(["ready","failed","uncertain"].includes(r.data.phase))return;await pause(4000);}}
+async function run(id){const until=Date.now()+170000;while(Date.now()<until){let r;try{r=await advance(id);}catch{return;}if(["ready","failed","uncertain"].includes(r.data.phase))return;await pause(4000);}}
 export async function GET(req){
  if(!owner(req))return reply({error:"Acceso privado requerido."},401);
  try{const p=new URL(req.url).searchParams,id=p.get("id");if(id){const r=await get("project",id);if(!r)return reply({error:"Proyecto no encontrado."},404);const d=publicProject(r);return reply({...d,files:await Promise.all(d.files.map(async f=>({...f,url:await sign(f.path,true)})))});}

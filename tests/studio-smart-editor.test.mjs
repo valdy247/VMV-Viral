@@ -28,3 +28,23 @@ test("smart planner uses OpenAI structured output and sampled source frames",asy
  const review=await reviewSmartEdit(Buffer.from("video"),turns,11.295,{extract,generate:async opt=>{assert.ok(opt.output);return {output:{passed:true,issues:[],summary:"Sample only"}};}});
  assert.equal(review.passed,true);
 });
+test("duration fit repairs numeric timing without changing speaker or source footage",async()=>{
+ const {diagnoseSmartPlan}=await import("../lib/studio-smart-editor.mjs");
+ const a=structuredClone(analysis);a.turns[2].clips[0].targetSeconds=2.4;a.turns[2].clips[1].targetSeconds=.32;
+ const r=diagnoseSmartPlan(turns,a,15,10.945);
+ assert.ok(r.plan);assert.equal(r.analysis.turns[2].clips[0].sourceStart,a.turns[2].clips[0].sourceStart);
+ assert.equal(r.analysis.turns[2].clips[1].visibleSpeaker,"none");
+});
+test("repair pinpoints only invalid turn and preserves original analysis",async()=>{
+ const {diagnoseSmartPlan,repairSmartTurn,MAX_EDIT_REPAIRS}=await import("../lib/studio-smart-editor.mjs");
+ const a=structuredClone(analysis);a.turns[3].clips[1].confidence=.2;const r=diagnoseSmartPlan(turns,a,15,10.945);
+ assert.equal(r.issue.turnIndex,3);assert.match(r.issue.message,/confianza/);assert.equal(MAX_EDIT_REPAIRS,2);
+ const replaced=await repairSmartTurn(Buffer.from("video"),turns,r.analysis,r.issue,{extract:async()=>[{image:Buffer.from("x"),start:0}],generate:async opts=>{assert.equal(opts.maxRetries,0);return {output:analysis.turns[3]};}});
+ assert.deepEqual(replaced.turns.slice(0,3),r.analysis.turns.slice(0,3));
+ assert.equal(r.analysis.turns[3].clips[1].confidence,.2);
+ assert.ok(diagnoseSmartPlan(turns,replaced,15,10.945).plan);
+});
+test("a correction cannot replace the wrong turn",async()=>{
+ const {repairSmartTurn}=await import("../lib/studio-smart-editor.mjs");
+ await assert.rejects(()=>repairSmartTurn(Buffer.from("video"),turns,analysis,{turnIndex:3,message:"test"},{extract:async()=>[],generate:async()=>({output:analysis.turns[1]})}),/otro turno/);
+});
