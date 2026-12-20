@@ -4,21 +4,39 @@ import styles from "./studio.module.css";
 const names={leo:"Leo",luna:"Luna",doctor:"Doctor / secundario"};
 export default function StudioChat({token,data,onProduction}){
  const [state,setState]=useState(null),[input,setInput]=useState(""),[pending,setPending]=useState(""),[error,setError]=useState(""),[drive,setDrive]=useState(data.driveConnected);
+ const [editing,setEditing]=useState(null),[editError,setEditError]=useState("");
  const bottom=useRef(null),working=useRef(false);
  async function api(body){const r=await fetch("/api/studio/chat",{method:body?"POST":"GET",headers:{authorization:"Bearer "+token,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const d=await r.json();if(!r.ok)throw Error(d.error||"No se pudo comunicar con el director.");return d;}
  useEffect(()=>{let live=true;api().then(s=>live&&setState(s)).catch(e=>live&&setError(e.message));return()=>{live=false;};},[token]);
  useEffect(()=>{if(state?.busy&&!pending){const t=setInterval(()=>api().then(setState).catch(()=>{}),4000);return()=>clearInterval(t);}},[state?.busy,pending,token]);
  useEffect(()=>{if(state?.messages?.length)bottom.current?.scrollIntoView({block:"nearest"});},[state?.messages?.length,pending]);
  useEffect(()=>setDrive(data.driveConnected),[data.driveConnected]);
- async function send(e){e?.preventDefault();const text=input.trim();if(!text||working.current||state?.busy)return;working.current=true;setPending("Escribiendo el guion…");setError("");setInput("");
+ async function send(e){e?.preventDefault();const text=input.trim();if(!text||working.current||state?.busy||editing)return;working.current=true;setPending("Escribiendo el guion…");setError("");setInput("");
  try{const d=await api({action:"message",text,requestId:crypto.randomUUID()});setState(d);}catch(e){setError(e.message+" Actualiza el chat antes de reenviar.");setInput(text);try{setState(await api());}catch{}}finally{setPending("");working.current=false;}}
- async function approve(){if(!state?.draft||working.current||state.busy)return;
+ async function approve(){if(!state?.draft||working.current||state.busy||editing)return;
  if(!confirm("¿Aprobar este guion y producirlo? Presupuesto orientativo de medios: hasta $2.46, más el costo variable del chat y la edición IA. No se repetirá un proyecto ya creado."))return;
  working.current=true;setPending("Preparando prompts y producción…");setError("");
  try{const r=await api({action:"approve",revision:state.draft.id,confirmed:true,drive});setState(r.chat);if(r.project)await onProduction(r.project);}catch(e){setError(e.message+" Actualiza antes de volver a intentar.");try{setState(await api());}catch{}}finally{working.current=false;setPending("");}}
- const draft=state?.draft,project=draft&&data.projects.find(p=>p.id===draft.id),locked=Boolean(pending||state?.busy||!state);
+ async function saveEdit(){
+  if(!editing||working.current||state?.busy)return;
+  working.current=true;setPending("Guardando cambio…");setEditError("");
+  try{const d=await api({action:"edit",revision:editing.revision,field:editing.field,index:editing.index,text:editing.text,voice:editing.voice});setState(d);setEditing(null);}
+  catch(e){setEditError(e.message);}finally{working.current=false;setPending("");}
+ }
+ const draft=state?.draft,project=draft&&data.projects.find(p=>p.id===draft.id),locked=Boolean(pending||state?.busy||!state||editing);
+ function editable(field,label,text,index,voice){
+  const selected=editing?.field===field&&editing?.index===index;
+  if(selected)return <div className={styles.inlineEdit}>
+    <label>{label}{field==="dialogue"&&<select aria-label="Personaje" value={editing.voice} disabled={Boolean(pending)} onChange={e=>setEditing(v=>({...v,voice:e.target.value}))}>{Object.entries(names).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>}
+    {field==="title"?<input autoFocus value={editing.text} maxLength={100} disabled={Boolean(pending)} onChange={e=>setEditing(v=>({...v,text:e.target.value}))}/>:<textarea autoFocus rows={field==="setting"?5:3} value={editing.text} maxLength={field==="ending"?1000:field==="dialogue"?1600:3000} disabled={Boolean(pending)} onChange={e=>setEditing(v=>({...v,text:e.target.value}))}/>}</label>
+    <div className={styles.editActions}><button type="button" disabled={Boolean(pending)||(!editing.text.trim()&&field!=="ending")} onClick={saveEdit}>Guardar</button><button type="button" className={styles.secondary} disabled={Boolean(pending)} onClick={()=>{setEditing(null);setEditError("");}}>Cancelar</button></div>
+    {editError&&<p role="alert" className={styles.error}>{editError}</p>}
+  </div>;
+  return <div className={styles.editableSection}><div className={styles.editableBody}>{field==="title"?<h4>{text}</h4>:field==="dialogue"?<><strong>{label}</strong><p>{text}</p></>:<p className={styles.muted}><strong>{label}: </strong>{text||"Sin definir"}</p>}</div>
+   <button type="button" className={styles.pencil} disabled={locked} title={"Editar "+label} aria-label={"Editar "+label+(index!==undefined?" "+(index+1):"")} onClick={()=>{setEditError("");setEditing({field,index,text,voice,revision:draft.id});}}>✎</button></div>;
+ }
  return <section className={styles.card+" "+styles.chatCard}>
-  <header className={styles.chatHeader}><div><h2>Director creativo</h2><p>Guion, cambios y producción desde un solo chat.</p></div><button className={styles.secondary} disabled={Boolean(pending)} onClick={()=>api().then(s=>{setState(s);setError("");}).catch(e=>setError(e.message))}>Actualizar</button></header>
+  <header className={styles.chatHeader}><div><h2>Director creativo</h2><p>Guion, cambios y producción desde un solo chat.</p></div><button className={styles.secondary} disabled={Boolean(pending)||Boolean(editing)} onClick={()=>api().then(s=>{setState(s);setError("");}).catch(e=>setError(e.message))}>Actualizar</button></header>
   <div className={styles.chatLayout}>
    <div className={styles.chatMain}>
     <div className={styles.chatMessages} role="log" aria-live="polite">
@@ -32,9 +50,11 @@ export default function StudioChat({token,data,onProduction}){
    <aside className={styles.chatDraft}>
     <h3>Guion actual</h3>
     {!draft?<p className={styles.muted}>Tu guion aparecerá aquí. Podrás pedir todos los cambios necesarios antes de producirlo.</p>:<>
-     <h4>{draft.script.title}</h4><p className={styles.muted}>{draft.script.setting}</p>
-     <div className={styles.chatLines}>{draft.script.dialogue.map((line,i)=><div key={i}><strong>{names[line.voice]||line.voice}</strong><p>{line.text}</p></div>)}</div>
-     {draft.script.ending&&<p className={styles.muted}><strong>Final:</strong> {draft.script.ending}</p>}
+     {editable("title","Título",draft.script.title)}
+     {editable("setting","Escena",draft.script.setting)}
+     <div className={styles.chatLines}>{draft.script.dialogue.map((line,i)=><div key={i}>{editable("dialogue",names[line.voice]||line.voice,line.text,i,line.voice)}</div>)}</div>
+     {editable("ending","Final",draft.script.ending)}
+     <p className={styles.muted}>Pulsa el lápiz para corregir cualquier sección sin consultar a la IA.</p>
      <p className={styles.muted}>9:16 · 15 s · 768p · edición automática y risa final</p>
      {project||state.approval?.status==="started"&&state.approval.revision===draft.id?<button type="button" onClick={()=>onProduction(project||{id:draft.id})}>Ver producción ↗</button>:<>
      <label className={styles.check}><input type="checkbox" checked={drive} disabled={!data.driveConnected||locked} onChange={e=>setDrive(e.target.checked)}/> Guardar en Google Drive</label>
