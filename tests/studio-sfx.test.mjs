@@ -25,3 +25,11 @@ test("original procedural effects render with bundled ffmpeg and preserve expect
   const out=await renderEdit(await readFile(v),await readFile(a),plan,{ffmpeg});assert.ok(out.length>1000);assert.equal(out.toString("ascii",4,8),"ftyp");
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+test("a verified silent clock insert adds ticking automatically alongside two impacts",()=>{
+ const segments=[{kind:"speaking",sourceStart:0,sourceEnd:2.5,targetStart:0,targetEnd:2.5},{kind:"insert",reason:"Clock hands advancing",sourceStart:3,sourceEnd:5,targetStart:2.5,targetEnd:4.5}];
+ const e=mapEffects([{kind:"thud",sourceTime:1,confidence:.98,reason:"Broom hits blanket"},{kind:"thud",sourceTime:2.2,confidence:.98,reason:"Broom hits again"}],segments,[{start:0,end:2.5}],4.5);
+ assert.equal(e.length,3);assert.equal(e[2].kind,"clock");assert.ok(e[0].gain>.12);
+ const w=effectWav(e,4.5); assert.ok(w.subarray(44+Math.floor(2.55*48000),44+Math.floor(4.4*48000)).some(x=>x!==0));
+ assert.equal(mapEffects([],segments,[],4.5)[0].kind,"clock");
+});
