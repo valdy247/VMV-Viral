@@ -52,3 +52,20 @@ test("a correction cannot replace the wrong turn",async()=>{
 test("post-dialogue reveal preserves audio timings and extends the edit",()=>{
  const a={...analysis,postRoll:[clip("insert",20.25,21.75,1.5,"none")]};const p=validateSmartPlan(turns,a,25,10.945);assert.equal(p.outputDuration,12.795);assert.equal(p.segments.at(-1).targetStart,11.295);assert.equal(p.segments.at(-1).sourceStart,20.25);assert.equal(p.segments.at(-1).speaker,"none");assert.throws(()=>validateSmartPlan(turns,{...a,postRoll:[clip("speaking",20.25,21.75,1.5,"leo")]},25,10.945));
 });
+
+test("director inserts silent scene changes, shifts voices and preserves post-dialogue reveal",()=>{
+ const a={...analysis,beats:[{afterTurn:0,clip:clip("insert",15,16.5,1.5,"none")},{afterTurn:2,clip:clip("reaction",17,18,1,"none")}],postRoll:[clip("insert",20.25,21.75,1.5,"none")]};
+ const p=validateSmartPlan(turns,a,25,10.945);
+ assert.deepEqual(p.audioPauses,[{at:3.36,duration:1.5,afterTurn:0},{at:8.4,duration:1,afterTurn:2}]);
+ assert.equal(p.dialogueTurns[1].start,4.86);
+ assert.equal(p.dialogueTurns[3].start,10.9);
+ assert.equal(p.dialogueTurns[3].text,turns[3].text);
+ assert.equal(p.outputDuration,15.295);
+ assert.equal(p.segments.at(-1).targetStart,13.795);
+ assert.equal(p.segments.filter(s=>s.index===-1).length,2);
+ assert.equal(p.speakingCoverage,validateSmartPlan(turns,analysis,25,10.945).speakingCoverage);
+});
+test("unusable pause is skipped without invalidating a usable edit",()=>{
+ const a={...analysis,beats:[{afterTurn:0,clip:clip("speaking",0,1,1,"luna")},{afterTurn:3,clip:clip("insert",20,21,1,"none")}]};
+ const p=validateSmartPlan(turns,a,25,10.945);assert.equal(p.audioPauses.length,0);assert.equal(p.pacingWarnings.length,2);assert.equal(p.outputDuration,11.295);
+});
