@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import styles from "./studio.module.css";
+import {RETENTION_BEATS} from "../../lib/studio-retention.mjs";
 const names={leo:"Leo",luna:"Luna",doctor:"Doctor / secundario"};
 export default function StudioChat({token,data,onProduction}){
  const [state,setState]=useState(null),[input,setInput]=useState(""),[pending,setPending]=useState(""),[error,setError]=useState(""),[drive,setDrive]=useState(data.driveConnected);
@@ -63,10 +64,11 @@ export default function StudioChat({token,data,onProduction}){
      <div className={styles.chatLines}>{draft.script.dialogue.map((line,i)=><div key={i}>{editable("dialogue",names[line.voice]||line.voice,line.text,i,line.voice)}</div>)}</div>
      {editable("ending","Final",draft.script.ending)}
      <p className={styles.muted}>Pulsa el lápiz para corregir cualquier sección sin consultar a la IA.</p>
+     <details className={styles.directorMemory}><summary>Pauta de retención</summary><ul>{RETENTION_BEATS.map(([time,description])=><li key={time}><strong>{time}</strong><span>{description}</span></li>)}</ul><p className={styles.muted}>Ritmo flexible según el diálogo real. Efectos discretos solo cuando aportan al chiste.</p></details>
      <p className={styles.muted}>9:16 · 15 s · 768p · edición automática y risa final</p>
      {project||state.approval?.status==="started"&&state.approval.revision===draft.id?<button type="button" onClick={()=>onProduction(project||{id:draft.id})}>Ver producción ↗</button>:<>
      <label className={styles.check}><input type="checkbox" checked={drive} disabled={!data.driveConnected||locked} onChange={e=>setDrive(e.target.checked)}/> Guardar en Google Drive</label>
-     {state.approval?.revision===draft.id&&state.approval.status==="needs-correction"&&<p role="alert" className={styles.error}>La revisión encontró un problema de coherencia. Corrige el guion con el lápiz o el chat antes de producir.</p>}
+     {state.approval?.revision===draft.id&&state.approval.status==="needs-correction"&&<p role="alert" className={styles.error}>La revisión creativa encontró un problema de coherencia o retención. Corrige el guion con el lápiz o el chat antes de producir.</p>}
      <button className={styles.chatApprove} disabled={locked||!data.paidEnabled||!data.configured||(state.approval?.revision===draft.id&&state.approval.status==="needs-correction")} onClick={approve}>{state.approval?.revision===draft.id&&state.approval.status==="paused"?"Continuar producción":"Aprobar y producir"}</button>
      {(!data.paidEnabled||!data.configured)&&<p className={styles.muted}>Producción de pago desactivada.</p>}</>}
     </>}

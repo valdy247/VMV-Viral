@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createChatService,buildProject,cleanDraft} from "../lib/studio-chat.mjs";
 const script={title:"El café",setting:"Cocina",referenceIds:["leo","luna"],dialogue:[{voice:"luna",text:"[angry] ¿Y mi café?"},{voice:"leo",text:"Lo tomé por amor."}],ending:"Luna mira la taza."};
-const plan={images:["Close-up in kitchen","Medium reverse shot"],prompt:"15-second shot sequence.",continuity:{physicalLogic:true,revealCoherent:true,speakerContinuity:true,issues:[]}};
+const plan={images:["Close-up in kitchen","Medium reverse shot"],prompt:"15-second shot sequence.",continuity:{physicalLogic:true,revealCoherent:true,speakerContinuity:true,issues:[]},retention:{hook:true,curiosity:true,payoff:true,pacing:true,issues:[]}};
 const refs=[{id:"leo",name:"Leo"},{id:"luna",name:"Luna"}];
 function fixture({failStart=false,writeOverride,planOverride}={}){
  const rows=new Map();let writes=0,plans=0,starts=0,fail=failStart;
@@ -61,4 +61,9 @@ test("a correction survives even when the proposed new draft is invalid",async()
  const rule="No inventar una acción que no se haya mostrado.";
  const {service}=fixture({writeOverride:async()=>({reply:"Entendido.",draft:{...script,referenceIds:["unknown"]},lessons:[rule]})});
  const d=await service.message(req);assert.ok(d.memory.includes(rule));assert.equal(d.draft,null);assert.match(d.error,/referencias/);
+});
+test("a weak or spoiled hook is blocked before spending on media",async()=>{
+ const {service,counts}=fixture({planOverride:async()=>({...plan,retention:{hook:false,curiosity:true,payoff:true,pacing:true,issues:["El conflicto empieza demasiado tarde."]}})});
+ const d=await service.message(req);const r=await service.approve({revision:d.draft.id,confirmed:true});
+ assert.equal(r.project,null);assert.match(r.chat.error,/retención/);assert.deepEqual(counts(),[1,1,0]);
 });
