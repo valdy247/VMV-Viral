@@ -15,7 +15,9 @@ test("only actual defects qualify; one round, original kept if still bad",()=>{
  assert.equal(repairEligible({...d,edit:{review:{passed:false,issues:[]}}}),false);
  const started=beginRepair(d);assert.equal(repairEligible(started),false);
  const repaired={...started,files:[...d.files,{name:AUTO_EDIT_FILE}],edit:{review:{passed:false,issues:[]}}};
- assert.equal(finishRepair(repaired,"needs-review").edit.selectedFile,"Video_edicion_automatica.mp4");
+ assert.equal(finishRepair(repaired,"needs-review").edit.selectedFile,null);
+ assert.equal(finishRepair(repaired,"needs-review").phase,"edit-failure-report");
+ assert.equal(finishRepair({...repaired,autonomy:{...repaired.autonomy,previous:{review:{passed:true}}}},"needs-review").edit.selectedFile,"Video_edicion_automatica.mp4");
  assert.equal(finishRepair(repaired,"completed").edit.selectedFile,AUTO_EDIT_FILE);
  assert.equal(repairEligible(finishRepair(repaired,"completed")),false);
 });
