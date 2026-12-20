@@ -48,3 +48,7 @@ test("a correction cannot replace the wrong turn",async()=>{
  const {repairSmartTurn}=await import("../lib/studio-smart-editor.mjs");
  await assert.rejects(()=>repairSmartTurn(Buffer.from("video"),turns,analysis,{turnIndex:3,message:"test"},{extract:async()=>[],generate:async()=>({output:analysis.turns[1]})}),/otro turno/);
 });
+
+test("post-dialogue reveal preserves audio timings and extends the edit",()=>{
+ const a={...analysis,postRoll:[clip("insert",20.25,21.75,1.5,"none")]};const p=validateSmartPlan(turns,a,25,10.945);assert.equal(p.outputDuration,12.795);assert.equal(p.segments.at(-1).targetStart,11.295);assert.equal(p.segments.at(-1).sourceStart,20.25);assert.equal(p.segments.at(-1).speaker,"none");assert.throws(()=>validateSmartPlan(turns,{...a,postRoll:[clip("speaking",20.25,21.75,1.5,"leo")]},25,10.945));
+});
