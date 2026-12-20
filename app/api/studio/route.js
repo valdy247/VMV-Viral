@@ -1,6 +1,6 @@
 import {after} from "next/server";
 import {checkAccessToken} from "../../../lib/library-session.mjs";
-import {gateway,get,list,start,advance,publicProject,addCharacter,sign} from "../../../lib/studio-service.mjs";
+import {gateway,get,list,start,advance,resume,publicProject,addCharacter,sign} from "../../../lib/studio-service.mjs";
 import {driveConfigured} from "../../../lib/studio-drive.mjs";
 export const runtime="nodejs",dynamic="force-dynamic",maxDuration=300;
 const reply=(x,status=200)=>Response.json(x,{status,headers:{"Cache-Control":"no-store"}});
@@ -17,6 +17,7 @@ export async function POST(req){
  if(!owner(req))return reply({error:"Acceso privado requerido."},401);
  try{const a=await req.json();if(a.action==="character"){const r=await addCharacter(a.id,a.name,a.image);return reply({id:r.id,name:r.data.name});}
  if(a.action==="start"){const r=await start(a.project);after(()=>run(r.id));return reply(publicProject(r),202);}
+ if(a.action==="resume"){const r=await resume(a.id,a.confirmed);if(!["ready","failed","uncertain"].includes(r.data.phase))after(()=>run(r.id));return reply(publicProject(r),202);}
  if(a.action==="advance"){const r=await get("project",a.id);if(!r)return reply({error:"Proyecto no encontrado."},404);if(!r.data.busyUntil||r.data.busyUntil<Date.now())after(()=>run(r.id));return reply(publicProject(r),202);}
  return reply({error:"Operación inválida."},400);
  }catch(e){return reply({error:e.message},400);}
