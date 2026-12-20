@@ -41,7 +41,7 @@ test("FFmpeg preserves original voice signal, inserts silence and shifts the nex
  try{
   const video=join(dir,"video.mp4"),audio=join(dir,"audio.mp3");
   execFileSync(ffmpeg,["-hide_banner","-loglevel","error","-y","-f","lavfi","-i","testsrc2=size=160x284:rate=30","-t","6","-pix_fmt","yuv420p",video]);
-  execFileSync(ffmpeg,["-hide_banner","-loglevel","error","-y","-f","lavfi","-i","sine=frequency=440:sample_rate=48000","-t","4",audio]);
+  execFileSync(ffmpeg,["-hide_banner","-loglevel","error","-y","-f","lavfi","-i","sine=frequency=440:sample_rate=48000","-af","volume=0:enable='between(t,1.8,2.2)'","-t","4",audio]);
   const turns=[{index:0,speaker:"luna",text:"uno",start:0,end:2},{index:1,speaker:"leo",text:"dos",start:2,end:4}];
   const clip=(kind,sourceStart,sourceEnd,targetSeconds,visibleSpeaker)=>({kind,sourceStart,sourceEnd,targetSeconds,visibleSpeaker,confidence:.95,reason:"test"});
   const analysis={turns:[{index:0,speaker:"luna",clips:[clip("speaking",0,2,2,"luna")]},{index:1,speaker:"leo",clips:[clip("speaking",2,4,2,"leo")]}],beats:[{afterTurn:0,clip:clip("insert",4,5.5,1.5,"none")}]};
@@ -54,4 +54,13 @@ test("FFmpeg preserves original voice signal, inserts silence and shifts the nex
    assert.ok(rms(.5,1.5)>1000);assert.ok(rms(2.5,3.25)<30);assert.ok(rms(3.75,5)>1000);assert.ok(pcm.length/32000>=5.8);
   }
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test("audio cut guards move misplaced subtitle marks into actual quiet gaps",async()=>{
+ const {alignAudioPauses,parseAudioSilences}=await import("../lib/studio-editor.mjs");
+ const gaps=parseAudioSilences("silence_start: 6.92\nsilence_end: 7.409\nsilence_start: 8.361\nsilence_end: 8.643");
+ const actual=alignAudioPauses([{at:6.84,duration:.85},{at:8.16,duration:.6}],gaps);
+ assert.equal(actual.length,2);assert.equal(actual[0].at,7.165);assert.equal(actual[0].duration,.281);assert.equal(actual[1].at,8.502);assert.equal(actual[1].duration,.686);
+ assert.deepEqual(alignAudioPauses([{at:2,duration:1}],[]),[]);
+ assert.deepEqual(alignAudioPauses([{at:2,duration:1}],[{start:1.99,end:2.04}]),[]);
 });
