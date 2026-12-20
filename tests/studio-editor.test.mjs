@@ -29,3 +29,29 @@ test("only a known formatting failure can be retried, once",async()=>{
  assert.equal(canRetryEdit({status:"needs-review",error:"Análisis sin confirmar"}),false);
  assert.equal(canRetryEdit({status:"needs-review",error:"JSON",plan:{}}),false);
 });
+
+test("FFmpeg preserves original voice signal, inserts silence and shifts the next line",async()=>{
+ const {renderEdit,dialoguePauseFilter}=await import("../lib/studio-editor.mjs");
+ const {validateSmartPlan}=await import("../lib/studio-smart-editor.mjs");
+ const {execFileSync}=await import("node:child_process");
+ const {mkdtempSync,readFileSync,writeFileSync,rmSync}=await import("node:fs");
+ const {tmpdir}=await import("node:os");const {join}=await import("node:path");
+ const ffmpeg=join(process.cwd(),"node_modules/@ffmpeg-installer/linux-x64/ffmpeg");
+ const dir=mkdtempSync(join(tmpdir(),"vmv-pacing-test-"));
+ try{
+  const video=join(dir,"video.mp4"),audio=join(dir,"audio.mp3");
+  execFileSync(ffmpeg,["-hide_banner","-loglevel","error","-y","-f","lavfi","-i","testsrc2=size=160x284:rate=30","-t","6","-pix_fmt","yuv420p",video]);
+  execFileSync(ffmpeg,["-hide_banner","-loglevel","error","-y","-f","lavfi","-i","sine=frequency=440:sample_rate=48000","-t","4",audio]);
+  const turns=[{index:0,speaker:"luna",text:"uno",start:0,end:2},{index:1,speaker:"leo",text:"dos",start:2,end:4}];
+  const clip=(kind,sourceStart,sourceEnd,targetSeconds,visibleSpeaker)=>({kind,sourceStart,sourceEnd,targetSeconds,visibleSpeaker,confidence:.95,reason:"test"});
+  const analysis={turns:[{index:0,speaker:"luna",clips:[clip("speaking",0,2,2,"luna")]},{index:1,speaker:"leo",clips:[clip("speaking",2,4,2,"leo")]}],beats:[{afterTurn:0,clip:clip("insert",4,5.5,1.5,"none")}]};
+  const plan=validateSmartPlan(turns,analysis,6,4);assert.equal(plan.outputDuration,5.85);assert.equal(plan.dialogueTurns[1].start,3.5);
+  assert.throws(()=>dialoguePauseFilter([{at:-1,duration:1}]));
+  for(const effects of [[],[{kind:"click",time:2.2,duration:.1,gain:.1,reason:"test"}]]){
+   const out=join(dir,"out.mp4");writeFileSync(out,await renderEdit(readFileSync(video),readFileSync(audio),{...plan,effects},{ffmpeg}));
+   const pcm=execFileSync(ffmpeg,["-hide_banner","-loglevel","error","-i",out,"-map","0:a:0","-ac","1","-ar","16000","-f","s16le","pipe:1"]);
+   const rms=(start,end)=>{let sum=0,n=0;for(let i=Math.floor(start*16000);i<Math.min(Math.floor(end*16000),pcm.length/2);i++){sum+=pcm.readInt16LE(i*2)**2;n++;}return Math.sqrt(sum/n);};
+   assert.ok(rms(.5,1.5)>1000);assert.ok(rms(2.5,3.25)<30);assert.ok(rms(3.75,5)>1000);assert.ok(pcm.length/32000>=5.8);
+  }
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
