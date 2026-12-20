@@ -11,6 +11,7 @@ export async function GET(req){if(!owner(req))return reply({error:"Acceso privad
 export async function POST(req){if(!owner(req))return reply({error:"Acceso privado requerido."},401);try{
  const a=await req.json();
  if(a.action==="message")return reply(await chat.message(a));
+ if(a.action==="edit")return reply(await chat.edit(a));
  if(a.action==="approve"){const r=await chat.approve(a);if(r.project&&!["ready","failed","uncertain"].includes(r.project.data.phase))after(()=>run(r.project.id));return reply({...r,project:r.project?publicProject(r.project):null});}
  return reply({error:"Operación inválida."},400);
  }catch(e){return reply({error:e.message.slice(0,250)},400);}
