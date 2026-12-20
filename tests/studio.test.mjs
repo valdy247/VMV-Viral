@@ -1,0 +1,8 @@
+import {test} from "node:test";import assert from "node:assert/strict";
+import {validateProject,videoPayload,VIDEO_MODEL,srt,muteMp4} from "../lib/studio-media.mjs";import {zip,crc32} from "../lib/studio-zip.mjs";
+const p=()=>validateProject({id:"test-1",title:"Test",images:["uno","dos"],prompt:"Leo mira al médico",referenceId:"leo-luna",dialogue:[{voice:"leo",text:"[calm] Hola"},{voice:"luna",text:"Hola"}]});
+test("H3 fast uses two distinct references and 15 seconds",()=>{const x=videoPayload(p(),["a","b"]);assert.equal(x.model_id,VIDEO_MODEL);assert.deepEqual(x.init_image,["a","b"]);assert.equal(x.duration,15);assert.equal(x.aspect_ratio,"9:16");assert.throws(()=>videoPayload(p(),["a"]));});
+test("timestamps only from valid response",()=>{assert.equal(srt(p().dialogue,null,4),null);assert.match(srt(p().dialogue,[{index:0,start:0,end:1},{index:1,start:1,end:2}],2),/00:00:00,000 --> 00:00:01,000\nHola/);});
+const box=(t,...parts)=>{const data=Buffer.concat(parts),b=Buffer.alloc(8);b.writeUInt32BE(data.length+8);b.write(t,4);return Buffer.concat([b,data]);};const track=type=>box("trak",box("mdia",box("hdlr",Buffer.alloc(8),Buffer.from(type))));
+test("mute preserves video and avoids fragment corruption",()=>{const b=box("moov",track("vide"),track("soun"));const x=muteMp4(b);assert.equal(x.removed,1);assert.equal(x.bytes.length,b.length);assert.ok(x.bytes.includes(Buffer.from("free")));assert.throws(()=>muteMp4(box("moof")));});
+test("zip CRC and signatures",async()=>{const data=new TextEncoder().encode("123456789");assert.equal(crc32(data),0xcbf43926);const b=Buffer.from(await zip([{name:"a.txt",data}]).arrayBuffer());assert.equal(b.readUInt32LE(0),0x04034b50);assert.equal(b.readUInt32LE(b.length-22),0x06054b50);});
