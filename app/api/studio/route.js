@@ -10,7 +10,7 @@ async function run(id){const until=Date.now()+100000;while(Date.now()<until){let
 export async function GET(req){
  if(!owner(req))return reply({error:"Acceso privado requerido."},401);
  try{const p=new URL(req.url).searchParams,id=p.get("id");if(id){const r=await get("project",id);if(!r)return reply({error:"Proyecto no encontrado."},404);const d=publicProject(r);return reply({...d,files:await Promise.all(d.files.map(async f=>({...f,url:await sign(f.path,true)})))});}
- const [projects,characters,drive]=await Promise.all([list("project"),list("character"),get("drive","drive-grant")]);return reply({projects:projects.map(publicProject),characters:characters.map(c=>({id:c.id,name:c.data.name})),configured:Boolean(process.env.MODELSLAB_API_KEY),paidEnabled:process.env.VMV_STUDIO_ENABLE_PAID==="true",driveConfigured:driveConfigured(),driveConnected:Boolean(drive?.data?.grant)});
+ const [projects,characters,drive]=await Promise.all([list("project"),list("character"),get("drive","drive-grant")]);return reply({projects:projects.map(publicProject),characters:await Promise.all(characters.map(async c=>({id:c.id,name:c.data.name,imageUrl:await sign(c.data.path).catch(()=>null)}))),configured:Boolean(process.env.MODELSLAB_API_KEY),paidEnabled:process.env.VMV_STUDIO_ENABLE_PAID==="true",driveConfigured:driveConfigured(),driveConnected:Boolean(drive?.data?.grant)});
  }catch(e){return reply({error:e.message},503);}
 }
 export async function POST(req){
