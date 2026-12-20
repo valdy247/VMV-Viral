@@ -12,3 +12,5 @@ test("actual provider response and polling without repeated id retain a paid req
  assert.throws(()=>providerResult({status:"error",id:199022858}));
  assert.throws(()=>providerResult({status:"processing"}));
 });
+
+test("VMV private signed R2 endpoint is accepted but arbitrary Worker URLs are rejected",()=>{const signed="https://vmv-storage.vmv-valdy.workers.dev/media/vmv-studio-private/projects/demo/Video.mp4?exp=123&sig=abc";assert.equal(trustedMediaURL(signed).href,signed);for(const u of ["https://vmv-storage.vmv-valdy.workers.dev/health","https://other.vmv-valdy.workers.dev/media/vmv-studio-private/file?exp=123&sig=abc","https://vmv-storage.vmv-valdy.workers.dev/media/vmv-studio-private/file"])assert.throws(()=>trustedMediaURL(u));});
