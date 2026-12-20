@@ -4,7 +4,7 @@ import styles from "./studio.module.css";
 const names={leo:"Leo",luna:"Luna",doctor:"Doctor / secundario"};
 export default function StudioChat({token,data,onProduction}){
  const [state,setState]=useState(null),[input,setInput]=useState(""),[pending,setPending]=useState(""),[error,setError]=useState(""),[drive,setDrive]=useState(data.driveConnected);
- const [editing,setEditing]=useState(null),[editError,setEditError]=useState("");
+ const [editing,setEditing]=useState(null),[editError,setEditError]=useState(""),[rule,setRule]=useState("");
  const bottom=useRef(null),working=useRef(false);
  async function api(body){const r=await fetch("/api/studio/chat",{method:body?"POST":"GET",headers:{authorization:"Bearer "+token,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const d=await r.json();if(!r.ok)throw Error(d.error||"No se pudo comunicar con el director.");return d;}
  useEffect(()=>{let live=true;api().then(s=>live&&setState(s)).catch(e=>live&&setError(e.message));return()=>{live=false;};},[token]);
@@ -15,13 +15,20 @@ export default function StudioChat({token,data,onProduction}){
  try{const d=await api({action:"message",text,requestId:crypto.randomUUID()});setState(d);}catch(e){setError(e.message+" Actualiza el chat antes de reenviar.");setInput(text);try{setState(await api());}catch{}}finally{setPending("");working.current=false;}}
  async function approve(){if(!state?.draft||working.current||state.busy||editing)return;
  if(!confirm("¿Aprobar este guion y producirlo? Presupuesto orientativo de medios: hasta $2.46, más el costo variable del chat y la edición IA. No se repetirá un proyecto ya creado."))return;
- working.current=true;setPending("Preparando prompts y producción…");setError("");
+ working.current=true;setPending("Revisando coherencia y preparando producción…");setError("");
  try{const r=await api({action:"approve",revision:state.draft.id,confirmed:true,drive});setState(r.chat);if(r.project)await onProduction(r.project);}catch(e){setError(e.message+" Actualiza antes de volver a intentar.");try{setState(await api());}catch{}}finally{working.current=false;setPending("");}}
  async function saveEdit(){
   if(!editing||working.current||state?.busy)return;
   working.current=true;setPending("Guardando cambio…");setEditError("");
   try{const d=await api({action:"edit",revision:editing.revision,field:editing.field,index:editing.index,text:editing.text,voice:editing.voice});setState(d);setEditing(null);}
   catch(e){setEditError(e.message);}finally{working.current=false;setPending("");}
+ }
+ async function remember(text,remove=false){
+  if(!text.trim()||working.current||state?.busy||editing)return;
+  if(remove&&!confirm("¿Eliminar esta regla de la memoria del director?"))return;
+  working.current=true;setPending("Guardando memoria…");setError("");
+  try{const d=await api({action:"remember",rule:text,remove});setState(d);if(!remove)setRule("");}
+  catch(e){setError(e.message);}finally{working.current=false;setPending("");}
  }
  const draft=state?.draft,project=draft&&data.projects.find(p=>p.id===draft.id),locked=Boolean(pending||state?.busy||!state||editing);
  function editable(field,label,text,index,voice){
@@ -45,7 +52,8 @@ export default function StudioChat({token,data,onProduction}){
     {(pending||state?.busy)&&<p className={styles.muted} role="status">{pending||"Solicitud en proceso…"}</p>}<div ref={bottom}/>
     </div>
     <form className={styles.chatComposer} onSubmit={send}><textarea aria-label="Mensaje al director creativo" placeholder="Hagamos un guion…" value={input} maxLength={3000} rows={3} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send();}}}/><button disabled={locked||!input.trim()} type="submit">Enviar ↑</button></form>
-    <p className={styles.muted}>Usa tu AI Gateway, no tus créditos de ChatGPT. El chat tiene un costo API variable; los medios solo se generan al aprobar.</p>{(error||state?.error)&&<p className={styles.error} role="alert">{error||state.error}</p>}
+    <p className={styles.muted}>Usa tu AI Gateway, no tus créditos de ChatGPT. El chat aprende de tus correcciones; los medios solo se generan al aprobar.</p>
+    {state&&<details className={styles.directorMemory}><summary>Memoria del director · {state.memory?.length??0} reglas aprendidas</summary><p className={styles.muted}>Las correcciones generales se conservan para futuras historias. Añade o elimina reglas sin consultar a la IA.</p><ul>{(state.memory||[]).map(r=><li key={r}><span>{r}</span><button type="button" className={styles.secondary} disabled={locked} aria-label={"Eliminar regla: "+r} onClick={()=>remember(r,true)}>Eliminar</button></li>)}</ul><div className={styles.memoryInput}><textarea rows={2} maxLength={400} placeholder="Ej.: Mantener las herramientas fuera de cuadro hasta el remate." aria-label="Nueva regla del director" value={rule} onChange={e=>setRule(e.target.value)}/><button type="button" disabled={locked||!rule.trim()} onClick={()=>remember(rule)}>Guardar regla</button></div></details>}{(error||state?.error)&&<p className={styles.error} role="alert">{error||state.error}</p>}
    </div>
    <aside className={styles.chatDraft}>
     <h3>Guion actual</h3>
@@ -58,7 +66,8 @@ export default function StudioChat({token,data,onProduction}){
      <p className={styles.muted}>9:16 · 15 s · 768p · edición automática y risa final</p>
      {project||state.approval?.status==="started"&&state.approval.revision===draft.id?<button type="button" onClick={()=>onProduction(project||{id:draft.id})}>Ver producción ↗</button>:<>
      <label className={styles.check}><input type="checkbox" checked={drive} disabled={!data.driveConnected||locked} onChange={e=>setDrive(e.target.checked)}/> Guardar en Google Drive</label>
-     <button className={styles.chatApprove} disabled={locked||!data.paidEnabled||!data.configured} onClick={approve}>{state.approval?.revision===draft.id&&state.approval.status==="paused"?"Continuar producción":"Aprobar y producir"}</button>
+     {state.approval?.revision===draft.id&&state.approval.status==="needs-correction"&&<p role="alert" className={styles.error}>La revisión encontró un problema de coherencia. Corrige el guion con el lápiz o el chat antes de producir.</p>}
+     <button className={styles.chatApprove} disabled={locked||!data.paidEnabled||!data.configured||(state.approval?.revision===draft.id&&state.approval.status==="needs-correction")} onClick={approve}>{state.approval?.revision===draft.id&&state.approval.status==="paused"?"Continuar producción":"Aprobar y producir"}</button>
      {(!data.paidEnabled||!data.configured)&&<p className={styles.muted}>Producción de pago desactivada.</p>}</>}
     </>}
    </aside>
