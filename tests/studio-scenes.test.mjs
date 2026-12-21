@@ -20,3 +20,14 @@ test("silence stays out of loop-safe selection",()=>{
  const p=sceneCuts(s,[{start:1,end:2}],0,3);
  assert.deepEqual(p.map(x=>x.loopSafe),[true,false,true]);
 });
+test("observed speech is never used to fill silence when source burst count differs",()=>{
+ const s={duration:5,clipReview:{start:0,end:2,postEnd:4,loopSafe:true,speech:[{start:0,end:2,loopSafe:true}],silent:[{start:3,end:4}]}};
+ const p=sceneCuts(s,[{start:1,end:2}],0,4);
+ assert.equal(p.length,3);assert.deepEqual(p.map(x=>[x.from,x.to]),[[0,1],[1,2],[2,4]]);
+ assert.equal(p[1].quiet,true);assert.equal(p[1].start,3);assert.equal(p[1].loopSafe,false);
+});
+test("no observed closed mouth means the approved closed-mouth image fills a pause",()=>{
+ const s={duration:5,clipReview:{start:0,end:2,postEnd:2,loopSafe:true,speech:[{start:0,end:2,loopSafe:true}],silent:[]}};
+ const p=sceneCuts(s,[{start:1,end:2}],0,3);
+ assert.equal(p[1].still,true);
+});

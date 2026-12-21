@@ -15,7 +15,7 @@ export default function StudioChat({token,data,onProduction}){
  async function send(e){e?.preventDefault();const text=input.trim();if(!text||working.current||state?.busy||editing)return;working.current=true;setPending("Escribiendo el guion…");setError("");setInput("");
  try{const d=await api({action:"message",text,requestId:crypto.randomUUID()});setState(d);}catch(e){setError(e.message+" Actualiza el chat antes de reenviar.");setInput(text);try{setState(await api());}catch{}}finally{setPending("");working.current=false;}}
  async function approve(){if(!state?.draft||working.current||state.busy||editing)return;
- if(!confirm("¿Aprobar este guion y producirlo? Presupuesto orientativo de medios: hasta $2.46, más el costo variable del chat y la edición IA. Si hay un defecto visual concreto, se permite una sola ronda extra: hasta dos tomas de 5 s o una regeneración de 15 s, con hasta dos imágenes adicionales y costo variable. No se repetirá un proyecto ya creado."))return;
+ if(!confirm("¿Aprobar este guion y producirlo por escenas? Se autoriza una toma de 5–10 s por intervención, una corrección por imagen si hace falta y una corrección de video en total. Costo variable según duración y modelo. La voz se conserva y no se duplica un proyecto ya creado."))return;
  working.current=true;setPending("Revisando coherencia y preparando producción…");setError("");
  try{const r=await api({action:"approve",revision:state.draft.id,confirmed:true,drive});setState(r.chat);if(r.project)await onProduction(r.project);}catch(e){setError(e.message+" Actualiza antes de volver a intentar.");try{setState(await api());}catch{}}finally{working.current=false;setPending("");}}
  async function saveEdit(){
@@ -65,7 +65,7 @@ export default function StudioChat({token,data,onProduction}){
      {editable("ending","Final",draft.script.ending)}
      <p className={styles.muted}>Pulsa el lápiz para corregir cualquier sección sin consultar a la IA.</p>
      <details className={styles.directorMemory}><summary>Pauta de retención</summary><ul>{RETENTION_BEATS.map(([time,description])=><li key={time}><strong>{time}</strong><span>{description}</span></li>)}</ul><p className={styles.muted}>Ritmo flexible según el diálogo real. Efectos discretos solo cuando aportan al chiste.</p></details>
-     <p className={styles.muted}>9:16 · 15 s · 768p · edición automática y risa final</p>
+     <p className={styles.muted}>9:16 · tomas individuales · 768p · edición y risa final</p>
      {project||state.approval?.status==="started"&&state.approval.revision===draft.id?<button type="button" onClick={()=>onProduction(project||{id:draft.id})}>Ver producción ↗</button>:<>
      <label className={styles.check}><input type="checkbox" checked={drive} disabled={!data.driveConnected||locked} onChange={e=>setDrive(e.target.checked)}/> Guardar en Google Drive</label>
      {state.approval?.revision===draft.id&&state.approval.status==="needs-correction"&&<p role="alert" className={styles.error}>La revisión creativa encontró un problema de coherencia o retención. Corrige el guion con el lápiz o el chat antes de producir.</p>}
