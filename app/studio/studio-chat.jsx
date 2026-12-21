@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import StudioSupplements from "./studio-supplements.jsx";
 import styles from "./studio.module.css";
 import {RETENTION_BEATS} from "../../lib/studio-retention.mjs";
 const names={leo:"Leo",luna:"Luna",doctor:"Doctor / secundario"};
@@ -89,6 +90,7 @@ export default function StudioChat({token,data,onProduction}){
   <button type="button" className={styles.secondary} disabled={Boolean(pending)||state?.busy} onClick={newProject}>+ Nuevo proyecto</button>
   <button type="button" className={styles.secondary} disabled={Boolean(pending)||!templates||templates.ready||!data.paidEnabled} onClick={makeTemplates}>{templates?.ready?"✓ Juzgado base listo":`Crear 4 vistas del juzgado (${templates?.files?.length??0}/4)`}</button></div>
   {templates?.files?.length>0&&<details className={styles.directorMemory}><summary>Vistas base del juzgado</summary><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(100px,1fr))",gap:8}}>{templates.files.map(f=><figure key={f.name} style={{margin:0}}><img src={f.url} alt={f.name} style={{width:"100%",borderRadius:8}}/><figcaption>{f.name}</figcaption></figure>)}</div></details>}
+  <StudioSupplements api={api} projects={data.projects} preferredId={state?.approval?.projectId} scope={scope}/>
   <div className={styles.chatLayout}>
    <div className={styles.chatMain}>
     <div className={styles.chatMessages} role="log" aria-live="polite">
