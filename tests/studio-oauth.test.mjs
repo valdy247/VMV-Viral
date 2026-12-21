@@ -40,7 +40,7 @@ test("Studio OAuth isolates resource, registration, PKCE, owner identity, tools 
  r=await tokenReq("w".repeat(64));assert.equal(r.status,400);
  r=await tokenReq(verifier);assert.equal(r.status,200);const tokens=await r.json();assert.equal(tokens.scope,"vmv:studio offline_access");
  r=await tokenReq(verifier);assert.equal(r.status,400);
- r=await call("/mcp",rpc("tools/list",tokens.access_token));const list=(await r.json()).result.tools;assert.equal(list.length,5);assert.ok(list.some(t=>t.name==="vmv_studio_produce"));
+ r=await call("/mcp",rpc("tools/list",tokens.access_token));const list=(await r.json()).result.tools;assert.equal(list.length,8);assert.ok(list.some(t=>t.name==="vmv_direct_prepare"));assert.ok(list.some(t=>t.name==="vmv_direct_enqueue"));assert.ok(list.some(t=>t.name==="vmv_studio_produce"));
  r=await call("/mcp",rpc("tools/call",tokens.access_token,{name:"vmv_studio_references"}));assert.equal((await r.json()).result.structuredContent.called,"vmv_studio_references");
  const audioToken="a".repeat(43);rows.set("access:"+hash(audioToken),{payload:{aud:root+"/mcp/audio",scope:"vmv:audio"}});
  r=await call("/mcp",rpc("tools/list",audioToken));assert.equal(r.status,401);
