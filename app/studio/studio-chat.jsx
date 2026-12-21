@@ -1,10 +1,11 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import DirectorCharacter from "./director-character.jsx";
 import StudioSupplements from "./studio-supplements.jsx";
 import styles from "./studio.module.css";
 import {RETENTION_BEATS} from "../../lib/studio-retention.mjs";
 const names={leo:"Leo",luna:"Luna",doctor:"Doctor / secundario"};
-export default function StudioChat({token,data,onProduction}){
+export default function StudioChat({token,data,onProduction,onCharactersChanged}){
  const [state,setState]=useState(null),[input,setInput]=useState(""),[pending,setPending]=useState(""),[error,setError]=useState(""),[drive,setDrive]=useState(data.driveConnected);
  const [editing,setEditing]=useState(null),[editError,setEditError]=useState(""),[rule,setRule]=useState("");
  const bottom=useRef(null),working=useRef(false);
@@ -56,6 +57,15 @@ export default function StudioChat({token,data,onProduction}){
  async function revise(){
   if(!correction?.text.trim()||!confirm("¿Generar una corrección de esta imagen? No se regenerarán las demás."))return;
   setPending("Corrigiendo solamente esta imagen…");try{setPreview(await api({action:"revise-image",id:preview.id,index:correction.index,prompt:correction.text,confirmed:true}));setCorrection(null);}catch(e){setError(e.message);}finally{setPending("");}
+ }
+ async function characterAction(action,key,extra){
+  if(working.current||!state?.draft||state.busy)return;
+  working.current=true;setPending(action==="generateCharacter"?"Creando referencia de personaje…":"Guardando personaje…");setError("");
+  try{
+   const result=await api({action,key,revision:state.draft.id,...extra});setState(result);
+   if(action==="attachCharacter")await onCharactersChanged?.();
+  }catch(e){setError(e.message);try{setState(await api());}catch{}}
+  finally{working.current=false;setPending("");}
  }
  async function findVoices(filters){
   setPending("Buscando voces reales…");try{const r=await api({action:"voices",filters});setVoiceResults(r.voices);}catch(e){setError(e.message);}finally{setPending("");}
@@ -117,7 +127,7 @@ export default function StudioChat({token,data,onProduction}){
     {!draft?<p className={styles.muted}>Tu guion aparecerá aquí. Podrás pedir todos los cambios necesarios antes de producirlo.</p>:<>
      {editable("title","Título",draft.script.title)}
      {editable("setting","Escena",draft.script.setting)}
-     {cast.length>0&&<details open className={styles.directorMemory}><summary>Elenco y voces de ElevenLabs</summary>{cast.map(c=><div key={c.key} style={{borderBottom:"1px solid #ddd",padding:"8px 0"}}><strong>{c.name}</strong> · {c.slot==="judge"?"Jueza":c.slot==="left"?"Podio izquierdo":c.slot==="right"?"Podio derecho":""}<p>{c.voiceName||"Sin voz"} · {c.voiceMatch||""}</p><small>{[c.gender,c.language,c.accent,c.age].filter(Boolean).join(" · ")}</small>{c.preview&&<audio controls preload="none" src={c.preview} style={{width:"100%",height:34}}/>}{!["judge"].includes(c.slot)&&!["leo","luna"].includes(c.referenceId)&&!project&&<button type="button" className={styles.secondary} disabled={locked} onClick={()=>{setVoicePicker({key:c.key,gender:c.gender,language:c.language,accent:c.accent,age:c.age,search:"",shared:false});setVoiceResults([]);}}>Buscar / cambiar voz</button>}{c.suggestedVoice&&!project&&<button type="button" disabled={locked} onClick={()=>setVoicePicker({key:c.key,gender:c.gender,language:c.language,accent:c.accent,age:c.age,search:c.voiceName,shared:true})}>Revisar voz sugerida</button>}</div>)}
+     {cast.length>0&&<details open className={styles.directorMemory}><summary>Elenco · personajes y voces</summary>{cast.map(c=><div key={c.key} style={{borderBottom:"1px solid #ddd",padding:"8px 0"}}><strong>{c.name}</strong> · {c.slot==="judge"?"Jueza":c.slot==="left"?"Podio izquierdo":c.slot==="right"?"Podio derecho":""}<p>{c.voiceName||"Sin voz"} · {c.voiceMatch||""}</p><small>{[c.gender,c.language,c.accent,c.age].filter(Boolean).join(" · ")}</small>{c.preview&&<audio controls preload="none" src={c.preview} style={{width:"100%",height:34}}/>}{!project&&state.approval?.status!=="started"&&<DirectorCharacter key={draft.id+"-"+c.key} actor={c} characters={data.characters} candidate={state.characterCandidate?.key===c.key?state.characterCandidate:null} locked={locked} paidEnabled={data.paidEnabled} onGenerate={extra=>characterAction("generateCharacter",c.key,{...extra,confirmed:true,requestId:crypto.randomUUID()})} onAttach={extra=>characterAction("attachCharacter",c.key,extra)}/>}{!["judge"].includes(c.slot)&&!["leo","luna"].includes(c.referenceId)&&!project&&<button type="button" className={styles.secondary} disabled={locked} onClick={()=>{setVoicePicker({key:c.key,gender:c.gender,language:c.language,accent:c.accent,age:c.age,search:"",shared:false});setVoiceResults([]);}}>Buscar / cambiar voz</button>}{c.suggestedVoice&&!project&&<button type="button" disabled={locked} onClick={()=>setVoicePicker({key:c.key,gender:c.gender,language:c.language,accent:c.accent,age:c.age,search:c.voiceName,shared:true})}>Revisar voz sugerida</button>}</div>)}
      {voicePicker&&<div style={{padding:8}}><strong>Buscar voz</strong>{["gender","language","accent","age","search"].map(k=><label key={k}>{({gender:"Género (male/female)",language:"Idioma (es/en)",accent:"Acento (mexican/cuban)",age:"Edad (young/middle_aged/old)",search:"Nombre"})[k]}<input value={voicePicker[k]||""} onChange={e=>setVoicePicker(v=>({...v,[k]:e.target.value}))}/></label>)}<label><input type="checkbox" checked={voicePicker.shared} onChange={e=>setVoicePicker(v=>({...v,shared:e.target.checked}))}/> Biblioteca compartida</label><button type="button" disabled={locked} onClick={()=>findVoices(voicePicker)}>Buscar</button><button type="button" className={styles.secondary} onClick={()=>setVoicePicker(null)}>Cerrar</button>{voiceResults.map(v=><div key={v.id} style={{padding:8,borderBottom:"1px solid #ddd"}}><strong>{v.name}</strong><p>{[v.gender,v.language,v.accent,v.age].filter(Boolean).join(" · ")}</p>{v.preview&&<audio controls preload="none" src={v.preview} style={{width:"100%"}}/>}<button type="button" disabled={locked} onClick={()=>chooseVoice(v)}>Usar voz</button></div>)}</div>}
      </details>}
      <div className={styles.chatLines}>{draft.script.dialogue.map((line,i)=><div key={i}>{editable("dialogue",speakerNames[line.voice]||line.voice,line.text,i,line.voice)}</div>)}</div>
