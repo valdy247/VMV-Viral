@@ -15,7 +15,7 @@ export default function StudioChat({token,data,onProduction}){
  async function send(e){e?.preventDefault();const text=input.trim();if(!text||working.current||state?.busy||editing)return;working.current=true;setPending("Escribiendo el guion…");setError("");setInput("");
  try{const d=await api({action:"message",text,requestId:crypto.randomUUID()});setState(d);}catch(e){setError(e.message+" Actualiza el chat antes de reenviar.");setInput(text);try{setState(await api());}catch{}}finally{setPending("");working.current=false;}}
  async function approve(){if(!state?.draft||working.current||state.busy||editing)return;
- if(!confirm("¿Aprobar este guion y producirlo por escenas? Se autoriza una toma de 5–10 s por intervención, sin regeneraciones por revisión visual; una medición de sincronización por toma. Costo variable según duración y modelo. La voz se conserva y no se duplica un proyecto ya creado."))return;
+ if(!confirm("¿Aprobar este guion y producir un único video de 15 s? Las tomas se reutilizan en la edición y la voz completa se conserva. No se autoriza un video por intervención."))return;
  working.current=true;setPending("Revisando coherencia y preparando producción…");setError("");
  try{const r=await api({action:"approve",revision:state.draft.id,confirmed:true,drive});setState(r.chat);if(r.project)await onProduction(r.project);}catch(e){setError(e.message+" Actualiza antes de volver a intentar.");try{setState(await api());}catch{}}finally{working.current=false;setPending("");}}
  async function saveEdit(){
