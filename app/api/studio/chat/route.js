@@ -17,7 +17,7 @@ export async function POST(req){if(!owner(req))return reply({error:"Acceso priva
  const a=await req.json();
  if(a.action==="voices")return reply({voices:await searchStudioVoices(a.filters)});
  if(a.action==="court-templates")return reply(await courtTemplates({generate:true,confirmed:a.confirmed}));
- if(a.action==="approve-images"){const r=await approveImages(a.id,a.confirmed);if(!stopped(r.data.phase))after(()=>run(r.id));return reply(publicProject(r));}
+ if(a.action==="approve-images"){const r=await approveImages(a.id,a.confirmed,{audioMode:a.audioMode,audioSourceId:a.audioSourceId});if(!stopped(r.data.phase))after(()=>run(r.id));return reply(publicProject(r));}
  if(a.action==="revise-image"){await reviseImage(a.id,a.index,a.prompt,a.confirmed);return reply(await preview(a.id));}
  const chat=service(a.scope??"legacy");
  if(a.action==="message")return reply(await chat.message(a));
