@@ -6,7 +6,7 @@ const base={id:"gpt-test",title:"Test",images:[asset,{label:"Exterior",sha256:"b
 test("approved images, order, exact master prompt and independent sound",()=>{
  const {p,assets,hash}=validateDirect(base);
  assert.equal(p.direct,true);assert.equal(p.autoEdit,false);assert.equal(assets.length,2);assert.equal(hash.length,64);
- assert.deepEqual(directPayload(p,p.productionPlan[0],["external","internal"]),{model_id:"h3-minimax-ref-to-video-fast",prompt:base.clips[0].prompt,init_image:["external","internal"],duration:15,aspect_ratio:"9:16",resolution:"768p"});
+ assert.deepEqual(directPayload(p,p.productionPlan[0],["external","internal"]),{model_id:"h3-minimax-ref-to-video-fast",prompt:base.clips[0].prompt,enhance_prompt:"no",init_image:["external","internal"],duration:15,aspect_ratio:"9:16",resolution:"768p"});
  const two=validateDirect({...base,clips:[base.clips[0],{duration:15,references:[0],prompt:"Second"}]});assert.equal(two.p.productionPlan.length,2);
  assert.equal(validateDirect({...base,clips:[{duration:5,references:[0],prompt:"Reaction"}],audioMode:"none",dialogue:[]}).p.audioMode,"none");
  assert.equal(validateDirect({...base,images:[],clips:[]}).p.productionPlan.length,0);
