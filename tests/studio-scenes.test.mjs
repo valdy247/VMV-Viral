@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {chooseVisualPasses,sceneCuts,planNarrativePauses} from "../lib/studio-scenes.mjs";
+import {chooseVisualPasses,sceneCuts,planNarrativePauses,normalizeSceneTiming} from "../lib/studio-scenes.mjs";
 test("two seconds of safe speech can be reused forward and backward over five seconds",()=>{
  const p=chooseVisualPasses({start:0,end:2,loopSafe:true},5);
  assert.equal(p.length,2); assert.deepEqual(p.map(x=>x.reverse),[false,true]); assert.equal(p.reduce((a,x)=>a+x.seconds,0),5);
@@ -63,4 +63,13 @@ test("a continuous audio line uses all matching visual speech bursts, not just t
  const s={duration:5,clipReview:{start:1.75,end:4.75,postEnd:4.75,speech:[{start:1.75,end:2,loopSafe:true},{start:2.75,end:4.75,loopSafe:false}],silent:[]}};
  const p=sceneCuts(s,[],0,3.28);
  assert.equal(p.length,2);assert.equal(p[0].start,1.75);assert.equal(p[1].start,2.75);assert.equal(p[0].to,p[1].from);assert.equal(p[1].to,3.28);assert.ok(p[0].to<.5);
+});
+
+test("uncertain timing still permits editing the original video",()=>{
+ const s={duration:5,turn:{start:3,end:3.64}};
+ const q=normalizeSceneTiming(s,null);assert.equal(q.usableForEdit,true);assert.equal(q.timingStatus,"estimated");assert.ok(q.end>q.start);assert.equal(q.loopSafe,false);
+});
+test("valid intervals from a negative quality review still supply timing",()=>{
+ const q=normalizeSceneTiming({duration:5,turn:{start:0,end:.64}},{passed:false,start:2,end:2.7,postEnd:2.7,speech:[{start:2,end:2.7,loopSafe:false}],silent:[]});
+ assert.equal(q.usableForEdit,true);assert.equal(q.timingStatus,"best-effort");assert.equal(q.start,2);assert.equal(q.end,2.7);
 });
