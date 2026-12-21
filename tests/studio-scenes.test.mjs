@@ -58,3 +58,9 @@ test("never insert at overlapping dialogue or when reason is missing",()=>{
  const s=sampleTurns();s[0].pauseAfter=1;s[0].pauseReason="";s[1].pauseAfter=1;s[1].pauseReason="reaction";s[1].turn.end=4.01;
  assert.deepEqual(planNarrativePauses(s,10).pauses,[]);
 });
+
+test("a continuous audio line uses all matching visual speech bursts, not just the first short burst",()=>{
+ const s={duration:5,clipReview:{start:1.75,end:4.75,postEnd:4.75,speech:[{start:1.75,end:2,loopSafe:true},{start:2.75,end:4.75,loopSafe:false}],silent:[]}};
+ const p=sceneCuts(s,[],0,3.28);
+ assert.equal(p.length,2);assert.equal(p[0].start,1.75);assert.equal(p[1].start,2.75);assert.equal(p[0].to,p[1].from);assert.equal(p[1].to,3.28);assert.ok(p[0].to<.5);
+});
