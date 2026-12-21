@@ -40,8 +40,12 @@ test("Studio OAuth isolates resource, registration, PKCE, owner identity, tools 
  r=await tokenReq("w".repeat(64));assert.equal(r.status,400);
  r=await tokenReq(verifier);assert.equal(r.status,200);const tokens=await r.json();assert.equal(tokens.scope,"vmv:studio offline_access");
  r=await tokenReq(verifier);assert.equal(r.status,400);
- r=await call("/mcp",rpc("tools/list",tokens.access_token));const list=(await r.json()).result.tools;assert.equal(list.length,9);const native=list.find(t=>t.name==="vmv_direct_prepare_files");assert.deepEqual(native._meta["openai/fileParams"],["imageFiles"]);assert.deepEqual(native.inputSchema.properties.imageFiles.items.required,["download_url","file_id"]);assert.ok(list.some(t=>t.name==="vmv_direct_prepare"));assert.ok(list.some(t=>t.name==="vmv_direct_enqueue"));assert.ok(list.some(t=>t.name==="vmv_studio_produce"));
+ r=await call("/mcp",rpc("tools/list",tokens.access_token));const list=(await r.json()).result.tools;assert.equal(list.length,14);const native=list.find(t=>t.name==="vmv_direct_prepare_files");assert.deepEqual(native._meta["openai/fileParams"],["imageFiles"]);assert.deepEqual(native.inputSchema.properties.imageFiles.items.required,["download_url","file_id"]);assert.ok(list.some(t=>t.name==="vmv_direct_prepare"));assert.ok(list.some(t=>t.name==="vmv_direct_enqueue"));assert.ok(list.some(t=>t.name==="vmv_studio_produce"));
  r=await call("/mcp",rpc("tools/call",tokens.access_token,{name:"vmv_studio_references"}));assert.equal((await r.json()).result.structuredContent.called,"vmv_studio_references");
+ const socialTool=list.find(t=>t.name==="vmv_social_prepare");assert.deepEqual(socialTool._meta["openai/fileParams"],["videoFile"]);assert.deepEqual(socialTool.securitySchemes[0].scopes,["vmv:studio","vmv:social"]);
+ r=await call("/mcp",rpc("tools/call",tokens.access_token,{name:"vmv_social_stats",arguments:{platform:"youtube"}}));assert.match((await r.json()).result.structuredContent.error,/Reconecta/);
+ const socialToken="s".repeat(43);rows.set("access:"+hash(socialToken),{payload:{aud:resource,scope:"vmv:studio offline_access vmv:social"}});
+ r=await call("/mcp",rpc("tools/call",socialToken,{name:"vmv_social_stats",arguments:{platform:"youtube"}}));assert.equal((await r.json()).result.structuredContent.called,"vmv_social_stats");
  const audioToken="a".repeat(43);rows.set("access:"+hash(audioToken),{payload:{aud:root+"/mcp/audio",scope:"vmv:audio"}});
  r=await call("/mcp",rpc("tools/list",audioToken));assert.equal(r.status,401);
  const refresh=()=>call("/oauth/token",post(form({grant_type:"refresh_token",client_id,refresh_token:tokens.refresh_token,resource})));
