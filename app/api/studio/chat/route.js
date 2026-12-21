@@ -13,7 +13,7 @@ const service=scope=>{if(!validScope(scope))throw Error("Selecciona un proyecto.
 async function withCandidate(view){if(view.characterCandidate)try{return {...view,characterCandidate:{...view.characterCandidate,url:await sign(view.characterCandidate.path)}};}catch{}return view;}
 const stopped=p=>["ready","failed","uncertain","images-review","supplement-draft"].includes(p);
 async function run(id){const until=Date.now()+170000;while(Date.now()<until){let r;try{r=await advance(id);}catch{return;}if(stopped(r.data.phase))return;await new Promise(r=>setTimeout(r,4000));}}
-async function preview(id){const row=await get("project",id);if(!row)throw Error("Proyecto no encontrado.");return {...publicProject(row),files:await Promise.all(row.data.files.filter(f=>f.name.startsWith("Imagen_")).sort((a,b)=>a.name.localeCompare(b.name)).map(async f=>({...f,url:await sign(f.path)})))};}
+async function preview(id){const row=await get("project",id);if(!row)throw Error("Proyecto no encontrado.");return {...publicProject(row),cast:row.data.p.cast,files:await Promise.all(row.data.files.filter(f=>f.name.startsWith("Imagen_")).sort((a,b)=>a.name.localeCompare(b.name)).map(async f=>({...f,url:await sign(f.path)})))};}
 export async function GET(req){if(!owner(req))return reply({error:"Acceso privado requerido."},401);try{const p=new URL(req.url).searchParams;if(p.get("supplements"))return reply(await supplementAssets(p.get("supplements")));if(p.get("templates")==="1")return reply(await courtTemplates());if(p.get("preview"))return reply(await preview(p.get("preview")));const scope=p.get("scope");if(scope){const view=await service(scope).load();await index.register(scope,view);return reply(await withCandidate(view));}return reply({projects:await index.projects()});}catch(e){return reply({error:e.message.slice(0,250)},503);}}
 export async function POST(req){if(!owner(req))return reply({error:"Acceso privado requerido."},401);try{
  const a=await req.json();
@@ -26,7 +26,7 @@ export async function POST(req){if(!owner(req))return reply({error:"Acceso priva
  if(a.action==="approve-images"){const r=await approveImages(a.id,a.confirmed,{audioMode:a.audioMode,audioSourceId:a.audioSourceId,productionPlan:a.productionPlan});if(!stopped(r.data.phase))after(()=>run(r.id));return reply(publicProject(r));}
  if(a.action==="revise-image"){await reviseImage(a.id,a.index,a.prompt,a.confirmed);return reply(await preview(a.id));}
  const scope=a.scope??"legacy",chat=service(scope);
- if(["message","edit","voice","remember","generateCharacter","attachCharacter"].includes(a.action)){const view=await chat[a.action](a);await index.register(scope,view);return reply(await withCandidate(view));}
+ if(["message","edit","voice","retryVoices","remember","generateCharacter","attachCharacter"].includes(a.action)){const view=await chat[a.action](a);await index.register(scope,view);return reply(await withCandidate(view));}
  if(a.action==="approve"){const r=await chat.approve(a);if(r.project&&!stopped(r.project.data.phase))after(()=>run(r.project.id));await index.register(scope,r.chat);return reply({...r,project:r.project?publicProject(r.project):null});}
  return reply({error:"Operación inválida."},400);
  }catch(e){return reply({error:e.message.slice(0,250)},400);}
