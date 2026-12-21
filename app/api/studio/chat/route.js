@@ -1,6 +1,6 @@
 import {after} from "next/server";
 import {checkAccessToken} from "../../../../lib/library-session.mjs";
-import {get,create,cas,list,start,advance,publicProject,approveImages,reviseImage,courtTemplates,sign,supplementAssets,prepareSupplement,startSupplement,approveSupplement} from "../../../../lib/studio-service.mjs";
+import {get,create,cas,list,start,advance,publicProject,prepareProductionPlan,approveImages,reviseImage,courtTemplates,sign,supplementAssets,prepareSupplement,startSupplement,approveSupplement} from "../../../../lib/studio-service.mjs";
 import {createChatService} from "../../../../lib/studio-chat.mjs";
 import {createDirectorIndex,validDirectorScope} from "../../../../lib/studio-director-index.mjs";
 import {searchStudioVoices} from "../../../../lib/studio-voices.mjs";
@@ -21,7 +21,8 @@ export async function POST(req){if(!owner(req))return reply({error:"Acceso priva
  if(a.action==="supplement-approve"){const r=await approveSupplement(a.id,a.prompt,a.confirmed);if(!stopped(r.data.phase))after(()=>run(r.id));return reply(publicProject(r));}
  if(a.action==="voices")return reply({voices:await searchStudioVoices(a.filters)});
  if(a.action==="court-templates")return reply(await courtTemplates({generate:true,confirmed:a.confirmed}));
- if(a.action==="approve-images"){const r=await approveImages(a.id,a.confirmed,{audioMode:a.audioMode,audioSourceId:a.audioSourceId});if(!stopped(r.data.phase))after(()=>run(r.id));return reply(publicProject(r));}
+ if(a.action==="production-plan")return reply(await prepareProductionPlan(a.id,a.durations));
+ if(a.action==="approve-images"){const r=await approveImages(a.id,a.confirmed,{audioMode:a.audioMode,audioSourceId:a.audioSourceId,productionPlan:a.productionPlan});if(!stopped(r.data.phase))after(()=>run(r.id));return reply(publicProject(r));}
  if(a.action==="revise-image"){await reviseImage(a.id,a.index,a.prompt,a.confirmed);return reply(await preview(a.id));}
  const scope=a.scope??"legacy",chat=service(scope);
  if(["message","edit","voice","remember"].includes(a.action)){const view=await chat[a.action](a);await index.register(scope,view);return reply(view);}
