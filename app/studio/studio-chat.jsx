@@ -7,17 +7,46 @@ export default function StudioChat({token,data,onProduction}){
  const [state,setState]=useState(null),[input,setInput]=useState(""),[pending,setPending]=useState(""),[error,setError]=useState(""),[drive,setDrive]=useState(data.driveConnected);
  const [editing,setEditing]=useState(null),[editError,setEditError]=useState(""),[rule,setRule]=useState("");
  const bottom=useRef(null),working=useRef(false);
- async function api(body){const r=await fetch("/api/studio/chat",{method:body?"POST":"GET",headers:{authorization:"Bearer "+token,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const d=await r.json();if(!r.ok)throw Error(d.error||"No se pudo comunicar con el director.");return d;}
- useEffect(()=>{let live=true;api().then(s=>live&&setState(s)).catch(e=>live&&setError(e.message));return()=>{live=false;};},[token]);
+ const [scope,setScope]=useState(""),[projects,setProjects]=useState([]),[templates,setTemplates]=useState(null),[preview,setPreview]=useState(null),[correction,setCorrection]=useState(null),[voicePicker,setVoicePicker]=useState(null),[voiceResults,setVoiceResults]=useState([]);
+ const scopeRef=useRef("");
+ async function api(body,query=""){const r=await fetch("/api/studio/chat"+(query||(!body&&scopeRef.current?"?scope="+encodeURIComponent(scopeRef.current):"")),{method:body?"POST":"GET",headers:{authorization:"Bearer "+token,"content-type":"application/json"},...(body?{body:JSON.stringify({...body,scope:scopeRef.current||"legacy"})}:{})});const d=await r.json();if(!r.ok)throw Error(d.error||"No se pudo comunicar con el director.");return d;}
+ async function refreshProjects(){const r=await api(null,"?projects=1");setProjects(r.projects??[]);return r.projects??[];}
+ async function openProject(id){scopeRef.current=id;setScope(id);setState(null);setPreview(null);setEditing(null);setInput("");setVoicePicker(null);setCorrection(null);setError("");try{const next=await api(null,"?scope="+encodeURIComponent(id));if(scopeRef.current===id)setState(next);}catch(e){setError(e.message);}}
+ useEffect(()=>{let live=true;(async()=>{try{const items=await refreshProjects();if(!live)return;const previous=localStorage.getItem("vmv-director-project");const id=items.find(p=>p.id===previous&&p.id!=="legacy")?.id??items.find(p=>p.id!=="legacy")?.id??crypto.randomUUID();await openProject(id);setTemplates(await api(null,"?templates=1"));}catch(e){if(live)setError(e.message);}})();return()=>{live=false;};},[token]);
+ useEffect(()=>{if(scope)localStorage.setItem("vmv-director-project",scope);},[scope]);
+ async function newProject(){const id=crypto.randomUUID();await openProject(id);await refreshProjects();}
+ useEffect(()=>{const id=state?.approval?.projectId;if(!id||state?.approval?.status!=="started")return;let active=true;const poll=()=>api(null,"?preview="+encodeURIComponent(id)).then(r=>{if(active)setPreview(r);}).catch(()=>{});poll();const t=setInterval(poll,4000);return()=>{active=false;clearInterval(t);};},[state?.approval?.projectId,state?.approval?.status,scope]);
  useEffect(()=>{if(state?.busy&&!pending){const t=setInterval(()=>api().then(setState).catch(()=>{}),4000);return()=>clearInterval(t);}},[state?.busy,pending,token]);
  useEffect(()=>{if(state?.messages?.length)bottom.current?.scrollIntoView({block:"nearest"});},[state?.messages?.length,pending]);
  useEffect(()=>setDrive(data.driveConnected),[data.driveConnected]);
  async function send(e){e?.preventDefault();const text=input.trim();if(!text||working.current||state?.busy||editing)return;working.current=true;setPending("Escribiendo el guion…");setError("");setInput("");
- try{const d=await api({action:"message",text,requestId:crypto.randomUUID()});setState(d);}catch(e){setError(e.message+" Actualiza el chat antes de reenviar.");setInput(text);try{setState(await api());}catch{}}finally{setPending("");working.current=false;}}
- async function approve(){if(!state?.draft||working.current||state.busy||editing)return;
- if(!confirm("¿Aprobar este guion y producir un único video de 15 s? Las tomas se reutilizan en la edición y la voz completa se conserva. No se autoriza un video por intervención."))return;
+ try{const d=await api({action:"message",text,requestId:crypto.randomUUID()});setState(d);await refreshProjects();}catch(e){setError(e.message+" Actualiza el chat antes de reenviar.");setInput(text);try{setState(await api());}catch{}}finally{setPending("");working.current=false;}}
+ async function approve(reviewImages=false){if(!state?.draft||working.current||state.busy||editing)return;
+ const court=state.draft.script.format==="court";if(court&&!templates?.ready){setError("Primero crea las cuatro vistas base del juzgado.");return;}
+ if(!confirm(reviewImages||court?"¿Generar solo las imágenes para revisarlas? El audio y video esperarán tu aprobación.":"¿Aprobar guion y producir un video de 15 s con el audio completo?"))return;
  working.current=true;setPending("Revisando coherencia y preparando producción…");setError("");
- try{const r=await api({action:"approve",revision:state.draft.id,confirmed:true,drive});setState(r.chat);if(r.project)await onProduction(r.project);}catch(e){setError(e.message+" Actualiza antes de volver a intentar.");try{setState(await api());}catch{}}finally{working.current=false;setPending("");}}
+ try{const r=await api({action:"approve",revision:state.draft.id,confirmed:true,drive,reviewImages:reviewImages||court});setState(r.chat);if(r.project&&!reviewImages&&!court)await onProduction(r.project);}catch(e){setError(e.message+" Actualiza antes de volver a intentar.");try{setState(await api());}catch{}}finally{working.current=false;setPending("");}}
+ async function makeTemplates(){
+  if(!confirm("¿Crear una sola vez las cuatro imágenes base del juzgado? Se autorizan hasta cuatro generaciones de imagen, sin video ni audio."))return;
+  setPending("Creando las vistas base del juzgado…");setError("");working.current=true;
+  try{for(let i=templates?.files?.length??0;i<4;i++){const r=await api({action:"court-templates",confirmed:true});setTemplates(r);if(r.ready)break;}}
+  catch(e){setError(e.message);}finally{setPending("");working.current=false;}
+ }
+ async function continueImages(){
+  if(!confirm(state.draft.script.format==="court"?"¿Aprobar las cuatro imágenes y generar el audio y dos videos de 15 s?":"¿Aprobar las imágenes y generar el audio y video?"))return;
+  setPending("Iniciando producción aprobada…");try{const p=await api({action:"approve-images",id:preview.id,confirmed:true});setPreview(p);await onProduction(p);}catch(e){setError(e.message);}finally{setPending("");}
+ }
+ async function revise(){
+  if(!correction?.text.trim()||!confirm("¿Generar una corrección de esta imagen? No se regenerarán las demás."))return;
+  setPending("Corrigiendo solamente esta imagen…");try{setPreview(await api({action:"revise-image",id:preview.id,index:correction.index,prompt:correction.text,confirmed:true}));setCorrection(null);}catch(e){setError(e.message);}finally{setPending("");}
+ }
+ async function findVoices(filters){
+  setPending("Buscando voces reales…");try{const r=await api({action:"voices",filters});setVoiceResults(r.voices);}catch(e){setError(e.message);}finally{setPending("");}
+ }
+ async function chooseVoice(v){
+  if(v.ownerId&&!confirm("¿Agregar esta voz compartida a tu cuenta de ElevenLabs? Puede ocupar un espacio de tu plan."))return;
+  setPending("Guardando voz…");try{setState(await api({action:"voice",revision:state.draft.id,key:voicePicker.key,selected:v,confirmed:true}));setVoicePicker(null);setVoiceResults([]);}catch(e){setError(e.message);}finally{setPending("");}
+ }
  async function saveEdit(){
   if(!editing||working.current||state?.busy)return;
   working.current=true;setPending("Guardando cambio…");setEditError("");
@@ -31,24 +60,29 @@ export default function StudioChat({token,data,onProduction}){
   try{const d=await api({action:"remember",rule:text,remove});setState(d);if(!remove)setRule("");}
   catch(e){setError(e.message);}finally{working.current=false;setPending("");}
  }
- const draft=state?.draft,project=draft&&data.projects.find(p=>p.id===draft.id),locked=Boolean(pending||state?.busy||!state||editing);
+ const draft=state?.draft,cast=draft?.script?.cast??[],court=draft?.script?.format==="court",speakerNames=cast.length?Object.fromEntries(cast.map(c=>[c.key,c.name])):names,project=draft&&data.projects.find(p=>p.id===draft.id),locked=Boolean(pending||state?.busy||!state||editing);
  function editable(field,label,text,index,voice){
   const selected=editing?.field===field&&editing?.index===index;
   if(selected)return <div className={styles.inlineEdit}>
-    <label>{label}{field==="dialogue"&&<select aria-label="Personaje" value={editing.voice} disabled={Boolean(pending)} onChange={e=>setEditing(v=>({...v,voice:e.target.value}))}>{Object.entries(names).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>}
+    <label>{label}{field==="dialogue"&&<select aria-label="Personaje" value={editing.voice} disabled={Boolean(pending)} onChange={e=>setEditing(v=>({...v,voice:e.target.value}))}>{Object.entries(speakerNames).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>}
     {field==="title"?<input autoFocus value={editing.text} maxLength={100} disabled={Boolean(pending)} onChange={e=>setEditing(v=>({...v,text:e.target.value}))}/>:<textarea autoFocus rows={field==="setting"?5:3} value={editing.text} maxLength={field==="ending"?1000:field==="dialogue"?1600:3000} disabled={Boolean(pending)} onChange={e=>setEditing(v=>({...v,text:e.target.value}))}/>}</label>
     <div className={styles.editActions}><button type="button" disabled={Boolean(pending)||(!editing.text.trim()&&field!=="ending")} onClick={saveEdit}>Guardar</button><button type="button" className={styles.secondary} disabled={Boolean(pending)} onClick={()=>{setEditing(null);setEditError("");}}>Cancelar</button></div>
     {editError&&<p role="alert" className={styles.error}>{editError}</p>}
   </div>;
   return <div className={styles.editableSection}><div className={styles.editableBody}>{field==="title"?<h4>{text}</h4>:field==="dialogue"?<><strong>{label}</strong><p>{text}</p></>:<p className={styles.muted}><strong>{label}: </strong>{text||"Sin definir"}</p>}</div>
-   <button type="button" className={styles.pencil} disabled={locked} title={"Editar "+label} aria-label={"Editar "+label+(index!==undefined?" "+(index+1):"")} onClick={()=>{setEditError("");setEditing({field,index,text,voice,revision:draft.id});}}>✎</button></div>;
+   <button type="button" className={styles.pencil} disabled={locked||Boolean(project)||state.approval?.status==="started"} title={"Editar "+label} aria-label={"Editar "+label+(index!==undefined?" "+(index+1):"")} onClick={()=>{setEditError("");setEditing({field,index,text,voice,revision:draft.id});}}>✎</button></div>;
  }
  return <section className={styles.card+" "+styles.chatCard}>
-  <header className={styles.chatHeader}><div><h2>Director creativo</h2><p>Guion, cambios y producción desde un solo chat.</p></div><button className={styles.secondary} disabled={Boolean(pending)||Boolean(editing)} onClick={()=>api().then(s=>{setState(s);setError("");}).catch(e=>setError(e.message))}>Actualizar</button></header>
+  <header className={styles.chatHeader}><div><h2>Director creativo</h2><p>Un proyecto, un chat y una carpeta de producción.</p></div><button className={styles.secondary} disabled={Boolean(pending)||Boolean(editing)} onClick={()=>api().then(s=>{setState(s);setError("");}).catch(e=>setError(e.message))}>Actualizar</button></header>
+  <div className={styles.editActions} style={{marginBottom:16}}>
+  <select aria-label="Proyecto creativo" value={scope} disabled={Boolean(pending)||state?.busy} onChange={e=>openProject(e.target.value)}><option value={scope}>{projects.find(p=>p.id===scope)?.title??"Proyecto nuevo"}</option>{projects.filter(p=>p.id!==scope).map(p=><option key={p.id} value={p.id}>{p.title}{p.id==="legacy"?" (historial anterior)":""}</option>)}</select>
+  <button type="button" className={styles.secondary} disabled={Boolean(pending)||state?.busy} onClick={newProject}>+ Nuevo proyecto</button>
+  <button type="button" className={styles.secondary} disabled={Boolean(pending)||templates?.ready||!data.paidEnabled} onClick={makeTemplates}>{templates?.ready?"✓ Juzgado base listo":`Crear 4 vistas del juzgado (${templates?.files?.length??0}/4)`}</button></div>
+  {templates?.files?.length>0&&<details className={styles.directorMemory}><summary>Vistas base del juzgado</summary><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(100px,1fr))",gap:8}}>{templates.files.map(f=><figure key={f.name} style={{margin:0}}><img src={f.url} alt={f.name} style={{width:"100%",borderRadius:8}}/><figcaption>{f.name}</figcaption></figure>)}</div></details>}
   <div className={styles.chatLayout}>
    <div className={styles.chatMain}>
     <div className={styles.chatMessages} role="log" aria-live="polite">
-    {!state?.messages?.length&&<div className={styles.chatWelcome}><h3>¿Qué historia hacemos hoy?</h3><p>Pídeme una idea, cambia cualquier diálogo y aprueba el guion cuando estés conforme.</p><div className={styles.chatSuggestions}>{["Hagamos un guion de Leo y Luna","Dame una historia picante y graciosa","Quiero un final inesperado"].map(s=><button key={s} className={styles.secondary} onClick={()=>setInput(s)} disabled={locked}>{s}</button>)}</div></div>}
+    {!state?.messages?.length&&<div className={styles.chatWelcome}><h3>¿Qué historia hacemos hoy?</h3><p>Pídeme una idea, cambia cualquier diálogo y aprueba el guion cuando estés conforme.</p><div className={styles.chatSuggestions}>{["Hagamos un guion de Leo y Luna","Hagamos un juicio de 30–40 segundos","Quiero un final inesperado"].map(s=><button key={s} className={styles.secondary} onClick={()=>setInput(s)} disabled={locked}>{s}</button>)}</div></div>}
     {state?.messages.map((m,i)=><div key={i} className={m.role==="user"?styles.chatUser:styles.chatAssistant}><small>{m.role==="user"?"Tú":"Director"}</small><div>{m.text}</div></div>)}
     {(pending||state?.busy)&&<p className={styles.muted} role="status">{pending||"Solicitud en proceso…"}</p>}<div ref={bottom}/>
     </div>
@@ -61,15 +95,19 @@ export default function StudioChat({token,data,onProduction}){
     {!draft?<p className={styles.muted}>Tu guion aparecerá aquí. Podrás pedir todos los cambios necesarios antes de producirlo.</p>:<>
      {editable("title","Título",draft.script.title)}
      {editable("setting","Escena",draft.script.setting)}
-     <div className={styles.chatLines}>{draft.script.dialogue.map((line,i)=><div key={i}>{editable("dialogue",names[line.voice]||line.voice,line.text,i,line.voice)}</div>)}</div>
+     {cast.length>0&&<details open className={styles.directorMemory}><summary>Elenco y voces de ElevenLabs</summary>{cast.map(c=><div key={c.key} style={{borderBottom:"1px solid #ddd",padding:"8px 0"}}><strong>{c.name}</strong> · {c.slot==="judge"?"Jueza":c.slot==="left"?"Podio izquierdo":c.slot==="right"?"Podio derecho":""}<p>{c.voiceName||"Sin voz"} · {c.voiceMatch||""}</p><small>{[c.gender,c.language,c.accent,c.age].filter(Boolean).join(" · ")}</small>{c.preview&&<audio controls preload="none" src={c.preview} style={{width:"100%",height:34}}/>}{!["judge"].includes(c.slot)&&!["leo","luna"].includes(c.referenceId)&&!project&&<button type="button" className={styles.secondary} disabled={locked} onClick={()=>{setVoicePicker({key:c.key,gender:c.gender,language:c.language,accent:c.accent,age:c.age,search:"",shared:false});setVoiceResults([]);}}>Buscar / cambiar voz</button>}{c.suggestedVoice&&!project&&<button type="button" disabled={locked} onClick={()=>setVoicePicker({key:c.key,gender:c.gender,language:c.language,accent:c.accent,age:c.age,search:c.voiceName,shared:true})}>Revisar voz sugerida</button>}</div>)}
+     {voicePicker&&<div style={{padding:8}}><strong>Buscar voz</strong>{["gender","language","accent","age","search"].map(k=><label key={k}>{({gender:"Género (male/female)",language:"Idioma (es/en)",accent:"Acento (mexican/cuban)",age:"Edad (young/middle_aged/old)",search:"Nombre"})[k]}<input value={voicePicker[k]||""} onChange={e=>setVoicePicker(v=>({...v,[k]:e.target.value}))}/></label>)}<label><input type="checkbox" checked={voicePicker.shared} onChange={e=>setVoicePicker(v=>({...v,shared:e.target.checked}))}/> Biblioteca compartida</label><button type="button" disabled={locked} onClick={()=>findVoices(voicePicker)}>Buscar</button><button type="button" className={styles.secondary} onClick={()=>setVoicePicker(null)}>Cerrar</button>{voiceResults.map(v=><div key={v.id} style={{padding:8,borderBottom:"1px solid #ddd"}}><strong>{v.name}</strong><p>{[v.gender,v.language,v.accent,v.age].filter(Boolean).join(" · ")}</p>{v.preview&&<audio controls preload="none" src={v.preview} style={{width:"100%"}}/>}<button type="button" disabled={locked} onClick={()=>chooseVoice(v)}>Usar voz</button></div>)}</div>}
+     </details>}
+     <div className={styles.chatLines}>{draft.script.dialogue.map((line,i)=><div key={i}>{editable("dialogue",speakerNames[line.voice]||line.voice,line.text,i,line.voice)}</div>)}</div>
      {editable("ending","Final",draft.script.ending)}
      <p className={styles.muted}>Pulsa el lápiz para corregir cualquier sección sin consultar a la IA.</p>
      <details className={styles.directorMemory}><summary>Pauta de retención</summary><ul>{RETENTION_BEATS.map(([time,description])=><li key={time}><strong>{time}</strong><span>{description}</span></li>)}</ul><p className={styles.muted}>Ritmo flexible según el diálogo real. Efectos discretos solo cuando aportan al chiste.</p></details>
-     <p className={styles.muted}>9:16 · tomas individuales · 768p · edición y risa final</p>
-     {project||state.approval?.status==="started"&&state.approval.revision===draft.id?<button type="button" onClick={()=>onProduction(project||{id:draft.id})}>Ver producción ↗</button>:<>
+     <p className={styles.muted}>9:16 · {court?"2 fuentes de 15 s · juicio":"1 fuente de 15 s"} · audio completo · 768p</p>
+     {project||state.approval?.status==="started"&&state.approval.revision===draft.id?<>{(preview?.phase??project?.phase)==="images-review"?<div><h4>Revisar imágenes antes del video</h4><p className={styles.muted}>Audio y video detenidos hasta que apruebes.</p><div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>{preview?.files?.map((f,i)=><figure key={f.name} style={{margin:0}}><img src={f.url} alt={f.name} style={{width:"100%",borderRadius:10}}/><button type="button" className={styles.secondary} disabled={locked} onClick={()=>setCorrection({index:i,text:""})}>Corregir imagen {i+1}</button></figure>)}</div>{correction&&<div><textarea value={correction.text} onChange={e=>setCorrection(c=>({...c,text:e.target.value}))} placeholder="¿Qué debe cambiar en esta imagen?"/><button type="button" disabled={locked||!correction.text.trim()} onClick={revise}>Generar corrección</button><button type="button" className={styles.secondary} onClick={()=>setCorrection(null)}>Cancelar</button></div>}<button type="button" disabled={locked||!preview?.files?.length||Boolean(correction)} onClick={continueImages}>Aprobar y continuar</button></div>:<><p className={styles.muted}>{preview?.phase==="image-start"?"Generando imágenes para revisión…":""}</p><button type="button" onClick={()=>onProduction(project||{id:draft.id})}>Ver producción ↗</button></>}</>:<>
      <label className={styles.check}><input type="checkbox" checked={drive} disabled={!data.driveConnected||locked} onChange={e=>setDrive(e.target.checked)}/> Guardar en Google Drive</label>
      {state.approval?.revision===draft.id&&state.approval.status==="needs-correction"&&<p role="alert" className={styles.error}>La revisión creativa encontró un problema de coherencia o retención. Corrige el guion con el lápiz o el chat antes de producir.</p>}
-     <button className={styles.chatApprove} disabled={locked||!data.paidEnabled||!data.configured||(state.approval?.revision===draft.id&&state.approval.status==="needs-correction")} onClick={approve}>{state.approval?.revision===draft.id&&state.approval.status==="paused"?"Continuar producción":"Aprobar y producir"}</button>
+     <button className={styles.chatApprove} disabled={locked||cast.some(c=>!c.voice)||!data.paidEnabled||!data.configured||(state.approval?.revision===draft.id&&state.approval.status==="needs-correction")} onClick={()=>approve(false)}>{state.approval?.revision===draft.id&&state.approval.status==="paused"?"Continuar producción":court?"Aprobar y revisar imágenes":"Aprobar y producir"}</button>
+     {!court&&<button type="button" className={styles.secondary} disabled={locked||cast.some(c=>!c.voice)||!data.paidEnabled||!data.configured} onClick={()=>approve(true)}>Aprobar y revisar imágenes</button>}
      {(!data.paidEnabled||!data.configured)&&<p className={styles.muted}>Producción de pago desactivada.</p>}</>}
     </>}
    </aside>
