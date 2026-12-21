@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {chooseVisualPasses,sceneCuts} from "../lib/studio-scenes.mjs";
+import {chooseVisualPasses,sceneCuts,planNarrativePauses} from "../lib/studio-scenes.mjs";
 test("two seconds of safe speech can be reused forward and backward over five seconds",()=>{
  const p=chooseVisualPasses({start:0,end:2,loopSafe:true},5);
  assert.equal(p.length,2); assert.deepEqual(p.map(x=>x.reverse),[false,true]); assert.equal(p.reduce((a,x)=>a+x.seconds,0),5);
@@ -30,4 +30,31 @@ test("no observed closed mouth means the approved closed-mouth image fills a pau
  const s={duration:5,clipReview:{start:0,end:2,postEnd:2,loopSafe:true,speech:[{start:0,end:2,loopSafe:true}],silent:[]}};
  const p=sceneCuts(s,[{start:1,end:2}],0,3);
  assert.equal(p[1].still,true);
+});
+
+const sampleTurns=()=>Array.from({length:5},(_,i)=>({turn:{index:i,start:i*2,end:i*2+1.9}}));
+test("normal dialogue adds no silence when none is intentionally planned",()=>{
+ const r=planNarrativePauses(sampleTurns(),10);
+ assert.equal(r.pauses.length,0);assert.equal(r.duration,10);
+ assert.deepEqual(r.turns,sampleTurns().map(s=>s.turn));
+});
+test("a meaningful beat adds only the missing part of the natural gap and shifts later speech",()=>{
+ const s=sampleTurns();s[1].pauseAfter=.8;s[1].pauseReason="Luna reacts before answering";
+ const r=planNarrativePauses(s,10,[{start:3.9,end:4}]);
+ assert.equal(r.pauses.length,1);assert.equal(r.pauses[0].seconds,.7);
+ assert.equal(r.turns[1].end,3.9);assert.equal(r.turns[2].start,4.7);
+ assert.equal(r.duration,10.7);assert.ok(Math.abs(r.silences[0].end-4.7)<.001);
+});
+test("existing useful silence is not duplicated, and final beat is not padded",()=>{
+ const s=sampleTurns();s[0].turn.end=1;s[0].pauseAfter=.8;s[0].pauseReason="reaction";
+ s[4].pauseAfter=1;s[4].pauseReason="end";
+ assert.deepEqual(planNarrativePauses(s,10).pauses,[]);
+});
+test("malicious or overzealous plans cannot add a long pause at every exchange",()=>{
+ const r=planNarrativePauses(sampleTurns().map(s=>({...s,pauseAfter:10,pauseReason:"reaction"})),10);
+ assert.equal(r.pauses.length,2);assert.ok(r.pauses.every(p=>p.seconds<=1.25));assert.ok(r.duration<=12);
+});
+test("never insert at overlapping dialogue or when reason is missing",()=>{
+ const s=sampleTurns();s[0].pauseAfter=1;s[0].pauseReason="";s[1].pauseAfter=1;s[1].pauseReason="reaction";s[1].turn.end=4.01;
+ assert.deepEqual(planNarrativePauses(s,10).pauses,[]);
 });
