@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {validateSocial,socialCall} from "../lib/studio-social.mjs";
-import {saveGrant,getGrant,deleteGrant} from "../lib/youtube-oauth.mjs";
+import {EXPECTED_CHANNEL_ID} from "../lib/youtube-channel.mjs";
+import {saveGrant,getGrant,deleteGrant,seal} from "../lib/youtube-oauth.mjs";
 const now=Date.parse("2026-12-21T12:00:00Z");
 const base={platform:"youtube",title:"Leo y Luna",description:"Comedia",visibility:"public",madeForKids:false,synthetic:true,notifySubscribers:true};
 test("Social schedule requires explicit timezone, audience flags and future date",()=>{
@@ -18,7 +19,11 @@ test("YouTube grant persists encrypted in D1 without Render",async()=>{
  const old=globalThis.fetch;process.env.YOUTUBE_CLIENT_ID="client";process.env.YOUTUBE_CLIENT_SECRET="client-secret";process.env.VMV_VIRAL_SECRET="secret".repeat(10);process.env.VMV_DIALOGUE_GATEWAY_KEY="key";delete process.env.VMV_RENDER_URL;
  let row=null;
  globalThis.fetch=async(url,opt)=>{assert.match(String(url),/workers\.dev/);const p=JSON.parse(opt.body);assert.equal(p.kind,"drive");assert.equal(p.id,"youtube-social-grant");if(p.action==="get")return Response.json(row);if(p.action==="create"||p.action==="cas"){row={kind:p.kind,id:p.id,version:(row?.version??-1)+1,data:p.data};return Response.json(row);}assert.fail("unexpected request");};
- try{assert.equal(await getGrant(),null);await saveGrant({refreshToken:"private-fixture-token"});assert.ok(!JSON.stringify(row).includes("private-fixture-token"));assert.equal((await getGrant()).refreshToken,"private-fixture-token");await deleteGrant();assert.equal(await getGrant(),null);}finally{globalThis.fetch=old;}
+ try{assert.equal(await getGrant(),null);await saveGrant({channelId:EXPECTED_CHANNEL_ID,refreshToken:"private-fixture-token"});assert.ok(!JSON.stringify(row).includes("private-fixture-token"));assert.equal((await getGrant()).refreshToken,"private-fixture-token");await assert.rejects(saveGrant({channelId:"other"}),/wrong_channel/);
+ assert.equal((await getGrant()).channelId,EXPECTED_CHANNEL_ID);
+ row.data.encryptedGrant=seal({channelId:"other",refreshToken:"fixture"},"youtube-grant");
+ await assert.rejects(getGrant(),/wrong_channel/);
+ await deleteGrant();assert.equal(await getGrant(),null);}finally{globalThis.fetch=old;}
 });
 test("A previously claimed publication cannot be submitted again",async()=>{
  const old=globalThis.fetch;process.env.VMV_DIALOGUE_GATEWAY_KEY="key";const id="social-"+"a".repeat(50);
